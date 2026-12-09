@@ -1,0 +1,29 @@
+ID,Game,Question,Options,Pick,Shows after,Mission ID,Notes
+ME1-C001,ME1,What happened to the Zhu's Hope colonists?,Saved them | Some or all died,One,Feros,ME1-M004,The colonists can be saved with grenades and the Thorian's spores.
+ME1-C002,ME1,"Shiala, Benezia's commando",Spared her | Killed her,One,Feros,ME1-M004,
+ME1-C003,ME1,The rachni queen,Spared her | Killed her,One,Noveria,ME1-M007,She comes back in ME3.
+ME1-C004,ME1,Wrex on Virmire,Survived | Died | Never recruited,One,Virmire,ME1-M009,Decides whether Wrex or Wreav leads the krogan later.
+ME1-C005,ME1,Who survived Virmire?,Ashley | Kaidan,One,Virmire,ME1-M009,The survivor shows up again in ME2 and ME3.
+ME1-C006,ME1,Captain Kirrahe,Survived | Died,One,Virmire,ME1-M009,
+ME1-C007,ME1,"Balak, the batarian terrorist",Let him go | Killed him,One,Final Battle,ME1-M036,Bring Down the Sky DLC.
+ME1-C008,ME1,Humanity's councilor,Anderson | Udina,One,Final Battle,,
+ME1-C009,ME1,Romance,Ashley | Kaidan | Liara | Nobody,One,Final Battle,,
+ME2-C001,ME2,Legion,Reactivated him | Sold him to Cerberus,One,Reaper IFF,,
+ME2-C002,ME2,Zaeed's loyalty mission,Saved the workers | Chased Vido,One,Suicide Mission,ME2-M017,
+ME2-C003,ME2,Keiji's graybox,Kept it | Destroyed it,One,Suicide Mission,ME2-M019,Kasumi's loyalty mission.
+ME2-C004,ME2,Maelon's genophage data,Kept it | Destroyed it,One,Suicide Mission,ME2-M041,Mordin's loyalty mission. Matters in ME3.
+ME2-C005,ME2,Sidonis,Let Garrus kill him | Spared him,One,Suicide Mission,ME2-M043,Garrus's loyalty mission.
+ME2-C006,ME2,Samara or Morinth?,Samara | Morinth,One,Suicide Mission,ME2-M045,Samara's loyalty mission.
+ME2-C007,ME2,Tali's trial,Cleared | Exiled,One,Suicide Mission,ME2-M046,
+ME2-C008,ME2,The geth heretics,Rewrote them | Destroyed them,One,Suicide Mission,ME2-M047,Legion's loyalty mission.
+ME2-C009,ME2,David Archer,Sent him to Grissom Academy | Left him with Cerberus,One,Suicide Mission,ME2-M056,Overlord DLC.
+ME2-C010,ME2,Who died in the Suicide Mission?,Nobody | Garrus | Grunt | Jack | Jacob | Kasumi | Legion | Miranda | Mordin | Samara | Morinth | Tali | Thane | Zaeed,Many,Suicide Mission,,
+ME2-C011,ME2,The abducted Normandy crew,Everyone rescued | Some rescued | Only Dr. Chakwas,One,Suicide Mission,,
+ME2-C012,ME2,Romance,Miranda | Jack | Tali | Garrus | Jacob | Thane | Samara | Liara | Kelly | Nobody,One,Suicide Mission,,
+ME3-C001,ME3,The genophage,Cured it | Sabotaged the cure,One,Tuchanka,ME3-M006,
+ME3-C002,ME3,The rachni,Saved them | Let them die,One,Tuchanka,ME3-M048,Attican Traverse: Krogan Team/Rachni.
+ME3-C003,ME3,The Virmire survivor at the Council standoff,Survived | Died,One,Citadel II,ME3-M007,
+ME3-C004,ME3,Admiral Koris,Saved him | Saved his crew,One,Rannoch,ME3-M081,
+ME3-C005,ME3,The quarians and the geth,Made peace | Sided with the quarians | Sided with the geth,One,Rannoch,ME3-M010,
+ME3-C006,ME3,Miranda,Survived | Died,One,Horizon,ME3-M013,
+ME3-C007,ME3,Romance,Liara | Garrus | Tali | Ashley | Kaidan | Traynor | Cortez | Miranda | Jack | Thane | Nobody,One,Cerberus HQ,,

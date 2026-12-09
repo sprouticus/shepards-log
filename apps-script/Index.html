@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<?!= include('Styles'); ?>
+</head>
+<body>
+<div id="bg" aria-hidden="true"></div>
+<div id="app">
+  <div class="loading"><div class="spinner" aria-hidden="true"></div><p>Loading Shepard's Log…</p></div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<?!= include('App'); ?>
+</body>
+</html>

@@ -1,0 +1,30 @@
+Game,Order,Stage,Mission name,On timeline,Notes
+ME1,1,Eden Prime,Prologue: Find the Beacon,Yes,
+ME1,2,Citadel,Citadel: Expose Saren,Yes,Becoming a Spectre opens most Uncharted Space assignments.
+ME1,3,Therum,Find Liara T'soni,Yes,"Therum, Feros and Noveria can be done in any order."
+ME1,4,Feros,Feros: The Thorian,Yes,"Therum, Feros and Noveria can be done in any order."
+ME1,5,Noveria,Noveria: Matriarch Benezia,Yes,"Therum, Feros and Noveria can be done in any order."
+ME1,6,Virmire,Virmire: Assault,Yes,Most assignments lock after your 4th main mission world.
+ME1,7,Ilos,Ilos: Trench Run,Yes,
+ME1,8,Final Battle,Race Against Time: Final Battle,Yes,
+ME2,1,Awakening,Prologue: Awakening,Yes,
+ME2,2,Freedom's Progress,Prologue: Freedom's Progress,Yes,Opens the galaxy and Act 1.
+ME2,3,Horizon,Priority Mission: Horizon,Yes,"Starts after the Professor, Archangel, Convict and Warlord dossiers."
+ME2,4,Collector Ship,Priority Mission: Collector Ship,Yes,Triggers after about 5 missions following Horizon.
+ME2,5,Reaper IFF,Priority Mission: Reaper IFF,Yes,"After the IFF is installed, every mission costs crew lives. Finish loyalty missions first."
+ME2,6,Suicide Mission,Collector Base: Final Battle,Yes,
+ME3,1,Prologue: Earth,Prologue: Earth,No,
+ME3,2,Mars,Priority: Mars,No,
+ME3,3,Citadel I,Priority: The Citadel I,Yes,
+ME3,4,Palaven,Priority: Palaven,Yes,
+ME3,5,Sur'Kesh,Priority: Sur'Kesh,Yes,
+ME3,6,Tuchanka,Priority: Tuchanka,Yes,Big cutoff: many missions expire before this.
+ME3,7,Citadel II,Priority: The Citadel II,Yes,
+ME3,8,Perseus Veil,Priority: The Perseus Veil,No,
+ME3,9,Geth Dreadnought,Priority: Geth Dreadnought,Yes,
+ME3,10,Rannoch,Priority: Rannoch,Yes,Admiral Koris and Geth Fighter Squadrons expire before this.
+ME3,11,Citadel III,Priority: The Citadel III,No,
+ME3,12,Thessia,Priority: Thessia,Yes,
+ME3,13,Horizon,Priority: Horizon,Yes,
+ME3,14,Cerberus HQ,Priority: Cerberus Headquarters,Yes,Point of no return: no side missions after you start this.
+ME3,15,Earth,Priority: Earth,No,

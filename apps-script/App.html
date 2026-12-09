@@ -1,0 +1,1070 @@
+<script>
+(function () {
+'use strict';
+
+/* ---------- State ---------- */
+var S = {
+  stages: null, runs: [], run: null, game: null, view: 'home',
+  data: {}, progress: {},
+  f: { status: 'open', cat: 'All', group: 'stage', q: '' },
+  open: {}, imp: { step: 0 }, limit: 150, images: {}, imageIds: {}, bgKey: null
+};
+var SECTIONS = [
+  { key: 'missions', label: 'Missions', img: 'missions', scored: true },
+  { key: 'scan', label: 'Scanning', img: 'scan', scored: true },
+  { key: 'gear', label: 'Gear', img: 'gear' },
+  { key: 'items', label: 'Items', img: 'gear' }
+];
+// Sections whose items get a "My note for this run" box. Add 'scan' to show it on scanning/collectibles too.
+var NOTE_SECTIONS = ['missions'];
+// Card icons, drawn in the same style as the Shepard's Log logo: a ring plus a solid shape.
+var CARD_ICONS = {
+  missions: '<path d="M10 7.5v13" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/><path d="M11 8h8.5l-2.2 3.2 2.2 3.3H11z" fill="var(--accent)"/>',
+  scan: '<circle cx="14" cy="14" r="6" fill="none" stroke="var(--accent)" stroke-width="1.6" opacity=".55"/><path d="M14 14V7.2A6.8 6.8 0 0 1 20.4 11.6z" fill="var(--accent)"/><circle cx="14" cy="14" r="1.8" fill="var(--accent)"/>',
+  gear: '<path d="M14 6.5l6 2.4v4.8c0 3.7-2.5 6.4-6 7.8-3.5-1.4-6-4.1-6-7.8V8.9z" fill="var(--accent)"/>',
+  items: '<path d="M14 7l6.2 3.4L14 13.8 7.8 10.4z" fill="var(--accent)"/><path d="M7.5 11.6l5.8 3.2v6.6l-5.8-3.3zM20.5 11.6l-5.8 3.2v6.6l5.8-3.3z" fill="var(--accent)" opacity=".7"/>'
+};
+function cardIcon(key) {
+  return '<svg class="cardicon" width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="var(--accent)" stroke-width="2"/>' + (CARD_ICONS[key] || '') + '</svg>';
+}
+// Sections this game actually has rows for (Items is hidden until its rows exist).
+function activeSections() {
+  var have = {};
+  gameItems().forEach(function (it) { have[it.section] = true; });
+  return SECTIONS.filter(function (s) { return s.key === 'missions' || have[s.key]; });
+}
+var ACCENT = { ME1: '#8fd3ff', ME2: '#ffb27a', ME3: '#8fd3ff' };
+var TINT = { home: [.4, .65], me1: [.45, .7], me2: [.5, .75], me3: [.4, .65], missions: [.45, .72], scan: [.45, .72], gear: [.45, .72] };
+var GAME_NAMES = { ME1: 'Mass Effect', ME2: 'Mass Effect 2', ME3: 'Mass Effect 3' };
+// Endings you can record once the last story mission is finished.
+var ENDINGS = {
+  ME1: ['Saved the Council', 'Sacrificed the Council', 'Focused on Sovereign'],
+  ME2: ['Destroyed the base', 'Kept the base', 'Destroyed the base, Shepard died', 'Kept the base, Shepard died'],
+  ME3: ['Destroy', 'Control', 'Synthesis', 'Refuse']
+};
+function endingOf(game) { return (S.run && S.run.endings && S.run.endings[game]) || ''; }
+// Story recaps, keyed by game and stage name (matches the Stages tab).
+// Only finished stages are shown, so nothing here spoils what's ahead.
+var STORY = {
+  ME1: {
+    "Eden Prime": "The SR-1 Normandy makes its first run with Captain Anderson in command and a turian Spectre, Nihlus, aboard to judge whether Shepard is ready to join the Spectres. The real job is to quietly pick up a Prothean beacon dug up on Eden Prime. Geth overrun the colony, and Nihlus is shot in the back by Saren, a fellow Spectre. Ashley Williams joins the squad, and the beacon blasts Shepard with a garbled vision of death before it explodes.",
+    "Citadel": "The Council dismisses Shepard's account of Saren. Shepard digs for proof across the Citadel and picks up new allies along the way: Garrus Vakarian from C-Sec, the krogan mercenary Urdnot Wrex, and Tali'Zorah, a young quarian carrying a stolen geth recording. On it, Saren and Matriarch Benezia talk about the Conduit and the return of the Reapers. The Council strips Saren of his Spectre status and names Shepard the first human Spectre, and Anderson hands Shepard command of the Normandy.",
+    "Therum": "Saren's lieutenant Benezia has a daughter, Liara T'Soni, an archaeologist who has spent her life studying why the Protheans vanished. Shepard finds her trapped in a Prothean security field in the Therum ruins, fights off the geth and a krogan sent to grab her, and escapes as the mine collapses. Liara joins the crew and helps Shepard make sense of the beacon's visions.",
+    "Feros": "The ExoGeni colony on Feros is under geth attack, and its colonists are acting strangely. Shepard finds out they're being controlled through spores by the Thorian, an ancient plant-like being living under the colony. With the Thorian's hold broken, Benezia's asari commando Shiala gives Shepard the Cipher, the Prothean knowledge needed to understand the beacon's message.",
+    "Noveria": "On the frozen corporate world of Noveria, Shepard tracks Benezia to the Peak 15 research lab, where Binary Helix has been reviving the rachni, an insect species thought extinct. Benezia admits that Saren's flagship, Sovereign, can bend the minds of anyone near it. Fighting that control for a moment, she hands over the location of the Mu Relay, which Saren is hunting for. The last living rachni queen's fate is left in Shepard's hands.",
+    "Virmire": "Salarian special forces under Captain Kirrahe lead Shepard to Saren's base on Virmire, where Saren is breeding a krogan army with a cure for the genophage. Wrex has strong feelings about that. Deep in the base, Sovereign speaks to Shepard directly and reveals what it is: a Reaper, one of the machines that wipe out advanced life in cycles. Shepard has to leave either Ashley or Kaidan behind to make sure the bomb goes off, and only one of them makes it out.",
+    "Ilos": "The Council refuses to believe in the Reapers and locks the Normandy down. Anderson helps Shepard break the lockdown, and the Normandy slips through the Mu Relay to the lost Prothean world of Ilos. There, a Prothean VI called Vigil explains the cycle: the Citadel is a giant relay the Reapers use to invade, and the Conduit is a back door onto it. Shepard races the Mako through the Conduit just ahead of Saren.",
+    "Final Battle": "Sovereign and the geth fleet hit the Citadel. Shepard fights through the Presidium to stop Saren from opening the relay, and then Sovereign takes over Saren's body for one last fight. As the Alliance fleet arrives, Sovereign is destroyed. Shepard's choices decide whether the Council survives and who represents humanity on it."
+  },
+  ME2: {
+    "Awakening": "While hunting the last geth, the Normandy is destroyed by an unknown ship, and Shepard is killed. Cerberus, the human-first group Shepard fought against, recovers the body. Miranda Lawson spends two years and billions of credits rebuilding Shepard through the Lazarus Project. When a traitor sabotages the station, Shepard wakes up, escapes with Miranda and Jacob Taylor, and meets their leader, the Illusive Man.",
+    "Freedom's Progress": "The Illusive Man says whole human colonies are vanishing and the Alliance isn't stopping it. At Freedom's Progress, Shepard runs into Tali and her quarian team looking for a missing quarian, Veetor. His footage shows the Collectors, a mysterious alien race, taking the colonists. Cerberus gives Shepard a new ship, the Normandy SR-2, with Joker at the helm and an AI named EDI aboard, plus dossiers on the people Shepard will need to recruit.",
+    "Horizon": "The Illusive Man tips Shepard that Horizon is the next target. Using Mordin's countermeasure against the Collectors' paralyzing swarms, the squad fights through the colony and gets the defense towers online in time to drive the Collector ship off, but not before many colonists are taken. Shepard runs into {virmire}, who has a hard time trusting anyone working with Cerberus.",
+    "Collector Ship": "The Illusive Man reports that a turian patrol has disabled a Collector ship. Shepard boards it and finds out the hard way that it's a trap. Inside, Shepard discovers the Collectors were once Protheans, rebuilt by the Reapers, and that reaching their base past the Omega 4 Relay will take a Reaper's identification signal, called an IFF.",
+    "Reaper IFF": "Shepard finds the IFF on a derelict Reaper that turned its Cerberus research team into husks, and meets an unusual geth along the way, later named Legion. Once the IFF is installed on the Normandy, the Collectors board the ship while Shepard is away and take the crew. With the ship nearly lost, Joker has to give EDI control to save it.",
+    "Suicide Mission": "Shepard takes the Normandy through the Omega 4 Relay into a graveyard of wrecked ships, crash-lands at the Collector base, and splits the team up to get through it. The squad rescues the captured crew and finds the Collectors building a human-looking Reaper out of the colonists they took. Who lives, who dies and what happens to the base all come down to Shepard's choices."
+  },
+  ME3: {
+    "Prologue: Earth": "After the events of Arrival, Shepard has been grounded on Earth and relieved of duty, waiting for a trial. That's when the Reapers attack. Called before the Alliance Defense Committee too late to make a difference, Shepard escapes London with James Vega and {virmire}. Anderson stays behind to lead the fight on the ground and sends Shepard off on the Normandy to rally the rest of the galaxy.",
+    "Mars": "Admiral Hackett sends Shepard to the Prothean archives on Mars, where Liara has been searching for anything that can stop the Reapers. Cerberus has taken over the facility. Liara finds plans for the Crucible, an enormous Prothean weapon nobody ever finished building, and Hackett starts the effort to build it. A Cerberus android tries to escape with the data and badly injures {virmire} before the squad brings it down.",
+    "Citadel I": "On the Citadel, {virmire} is taken to Huerta Memorial Hospital. Shepard brings the Crucible plans to the Council, who reinstate Shepard as a Spectre but won't commit to fighting for Earth while their own worlds are under attack. The turian councilor offers a lead: if Shepard can bring the turian Primarch to a war summit, the turians might help. The Primarch is fighting for his life on Palaven's moon, Menae.",
+    "Palaven": "On Menae, Shepard finds Garrus advising the turian military, and he rejoins the squad. The Primarch has already been killed, so the title falls to General Victus, who says the turians can't spare anything for Earth unless the krogan help defend Palaven. At the war summit aboard the Normandy, the krogan name their price for helping: a cure for the genophage, the salarian-made plague that keeps krogan from having children.",
+    "Sur'Kesh": "The salarians have been holding krogan females at a research base on Sur'Kesh, and the cure depends on them. Shepard and the krogan arrive just as Cerberus attacks the base. Shepard gets a fertile female, Eve, out alive, and with her the cure is finally within reach.",
+    "Tuchanka": "Shepard rescues a stranded turian platoon and disarms an old bomb Cerberus has found on Tuchanka. The cure has to be spread from the Shroud, a salarian tower that keeps the planet's air breathable, and a Reaper is guarding it. To beat the Reaper, the krogan call up Kalros, the oldest thresher maw on Tuchanka. What happens at the Shroud is Shepard's call, and it decides how the krogan and turians enter the war.",
+    "Citadel II": "Cerberus storms the Citadel in a coup. Shepard fights through C-Sec and the Presidium to reach the Council before the assassin Kai Leng does, and has a tense standoff with {virmire} along the way. Udina's betrayal comes to light in the Council chambers.",
+    "Perseus Veil": "Shepard meets the quarian admirals in the Perseus Veil. They've launched an all-out war to take back their homeworld, Rannoch, from the geth, and the Reapers are now helping the geth. To get the quarian fleet out of trouble, Shepard agrees to knock out the signal on the geth dreadnought.",
+    "Geth Dreadnought": "Shepard boards the geth dreadnought, finds the Reaper signal that is upgrading the geth, and discovers Legion is being used to power it. Shepard rescues Legion and shuts the signal down, then has to escape when the quarian fleet starts firing on the ship anyway.",
+    "Rannoch": "Shepard goes inside the geth consensus with Legion and sees the war's history from the geth side. Then, on the surface of Rannoch, Shepard takes down a Reaper on foot by guiding the fleet's fire with a targeting laser. The centuries-old war between the quarians and the geth ends the way Shepard's choices decide.",
+    "Citadel III": "The asari councilor finally admits that her people have hidden a working Prothean beacon on Thessia for thousands of years. It might hold the last piece of information needed to finish the Crucible.",
+    "Thessia": "Shepard fights through the burning asari homeworld to the Temple of Athame and finds a Prothean VI inside the beacon. Kai Leng ambushes the squad and escapes with the data, and the Reapers overrun Thessia. It's the war's hardest loss so far.",
+    "Horizon": "Shepard tracks Kai Leng's ship to Horizon and finds Sanctuary, a refugee shelter run by Cerberus as a front for experiments on the people who came there for safety. Inside, Shepard learns what the Illusive Man has been planning and finds the way to Cerberus headquarters.",
+    "Cerberus HQ": "Shepard storms Cerberus headquarters, settles things with Kai Leng and gets back the Prothean data. The VI reveals the last missing piece of the Crucible, the Catalyst: it's the Citadel itself. The Reapers have already moved the Citadel to Earth.",
+    "Earth": "The final battle for Earth. Every ally Shepard has gathered across three games joins the push through London to reach the Citadel."
+  }
+};
+
+function endingHtml(game) {
+  var chosen = endingOf(game);
+  if (chosen) {
+    return '<div class="ending"><div class="muted">Your ending</div><div class="row" style="align-items:baseline;gap:14px"><b>' + esc(chosen) + '</b>' +
+      '<button type="button" class="linkbtn" data-ending="">Change</button></div></div>';
+  }
+  return '<div class="ending"><div class="muted">You finished the story. How did it end?</div><div class="row" style="gap:8px;margin-top:8px">' +
+    (ENDINGS[game] || []).map(function (e) { return '<button type="button" class="btn" data-ending="' + esc(e) + '">' + esc(e) + '</button>'; }).join('') + '</div></div>';
+}
+// Extra recap lines based on the choices recorded for this run.
+var OUTCOMES = {
+  ME1: {
+    'Feros': [['ME1-C001', { 'Saved them': "Shepard saved the people of Zhu's Hope.", 'Some or all died': 'Not all of the colonists made it.' }],
+      ['ME1-C002', { 'Spared her': 'Shiala was spared and stayed behind to help the colony.', 'Killed her': "Shiala didn't leave Feros alive." }]],
+    'Noveria': [['ME1-C003', { 'Spared her': 'Shepard let the rachni queen go free.', 'Killed her': 'Shepard wiped out the last rachni queen.' }]],
+    'Virmire': [['ME1-C004', { 'Survived': 'Wrex was talked down and stayed with the squad.', 'Died': 'Wrex never left Virmire.' }],
+      ['ME1-C005', { 'Ashley': 'Kaidan stayed behind with the bomb. Ashley made it out.', 'Kaidan': 'Ashley stayed behind with the bomb. Kaidan made it out.' }]],
+    'Final Battle': [['ME1-C008', { 'Anderson': "Anderson became humanity's first councilor.", 'Udina': "Udina became humanity's first councilor." }]]
+  },
+  ME2: {
+    'Reaper IFF': [['ME2-C001', { 'Reactivated him': 'Shepard switched Legion back on, and it joined the crew.', 'Sold him to Cerberus': 'Shepard handed Legion over to Cerberus.' }]],
+    'Suicide Mission': [['ME2-C010', function (a) {
+        if (a === 'Nobody') return 'Every member of the squad made it home.';
+        var l = a.split(', '); var lastName = l.pop();
+        return 'It cost the lives of ' + (l.length ? l.join(', ') + ' and ' + lastName : lastName) + '.';
+      }],
+      ['ME2-C011', { 'Everyone rescued': 'The whole Normandy crew was rescued.', 'Some rescued': 'Only some of the Normandy crew were rescued.', 'Only Dr. Chakwas': 'Of the captured crew, only Dr. Chakwas came back.' }]]
+  },
+  ME3: {
+    'Tuchanka': [['ME3-C001', { 'Cured it': 'Shepard let the cure go out, and the krogan have a future again.', 'Sabotaged the cure': "Shepard sabotaged the cure, and the krogan don't know it." }]],
+    'Citadel II': [['ME3-C003', { 'Survived': '{Virmire} walked away from the standoff.', 'Died': '{Virmire} died in the standoff.' }]],
+    'Rannoch': [['ME3-C005', { 'Made peace': 'The quarians and the geth made peace.', 'Sided with the quarians': 'Shepard sided with the quarians, and the geth were destroyed.', 'Sided with the geth': 'Shepard sided with the geth, and the quarian fleet was lost.' }]],
+    'Horizon': [['ME3-C006', { 'Survived': 'Miranda made it out alive.', 'Died': "Miranda didn't survive." }]]
+  }
+};
+function recap(game, stage) {
+  var text = STORY[game][stage] || '';
+  ((OUTCOMES[game] || {})[stage] || []).forEach(function (o) {
+    var a = answerOf(o[0]);
+    if (!a) return;
+    var line = typeof o[1] === 'function' ? o[1](a) : o[1][a];
+    if (line) text += ' ' + line;
+  });
+  var v = answerOf('ME1-C005');
+  return text.replace(/\{virmire\}/g, v || 'the Virmire survivor').replace(/\{Virmire\}/g, v || 'The Virmire survivor');
+}
+function storyHtml(game, stages, last) {
+  var told = stages.filter(function (s) { return s.order <= last && STORY[game] && STORY[game][s.stage]; });
+  var h = '<section class="card story" aria-label="Story so far"><h2>Story so far</h2>';
+  if (!told.length) {
+    return h + '<p class="soft" style="margin:0">Finish a story mission and tap it on the timeline. Your recap will start here.</p></section>';
+  }
+  var cur = told[told.length - 1];
+  if (stages.length && last >= stages[stages.length - 1].order) h += endingHtml(game);
+  h += '<div class="now"><div class="muted">Last finished · ' + esc(cur.stage) + '</div><p>' + esc(recap(game, cur.stage)) + '</p></div>';
+  var earlier = told.slice(0, -1).reverse();
+  if (earlier.length) {
+    h += '<details><summary>Earlier (' + earlier.length + ')</summary><ol>' + earlier.map(function (s) {
+      return '<li><b>' + esc(s.stage) + '</b><p>' + esc(recap(game, s.stage)) + '</p></li>';
+    }).join('') + '</ol></details>';
+  }
+  return h + '</section>';
+}
+
+var app = document.getElementById('app');
+
+/* ---------- Server calls ---------- */
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    r[fn].apply(r, args);
+  });
+}
+function fail(err) {
+  console.error(err);
+  toast('Something went wrong: ' + (err && err.message ? err.message : err));
+}
+
+/* ---------- Small helpers ---------- */
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function norm(s) {
+  return String(s || '').toLowerCase()
+    .replace(/^priority mission:\s*/, '').replace(/^priority:\s*/, '')
+    .replace(/^the\s+/, '').replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
+}
+function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+var ICONS = {
+  dash: '<path d="M3 11l9-7 9 7v9H3z"/>',
+  missions: '<path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/>',
+  scan: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>',
+  gear: '<path d="M4 20l6-6M14 4l6 6-8 8-6-6z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.4-7 8-7s7 2.5 8 7"/>'
+};
+function icon(name, size) {
+  size = size || 22;
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' + ICONS[name] + '</svg>';
+}
+
+/* ---------- Background images ---------- */
+function setBg(key) {
+  S.bgKey = key;
+  var bg = document.getElementById('bg');
+  var t = TINT[key] || [.4, .65];
+  bg.style.setProperty('--t1', t[0]);
+  bg.style.setProperty('--t2', t[1]);
+  getImage(key).then(function (url) {
+    if (S.bgKey !== key) return;
+    bg.style.backgroundImage = url ? 'url(' + url + ')' : 'none';
+  });
+}
+function getImage(key) {
+  if (S.images[key] !== undefined) return Promise.resolve(S.images[key]);
+  if (S.images['p-' + key]) return S.images['p-' + key];
+  var id = S.imageIds && S.imageIds[key];
+  if (!id) return Promise.resolve(null);
+  // A full link is used as-is; anything else is treated as a Google Drive file ID.
+  var urls = /^https?:\/\//.test(id) ? [id] :
+    ['https://lh3.googleusercontent.com/d/' + id + '=w1600', 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1600'];
+  S.images['p-' + key] = new Promise(function (resolve) {
+    (function tryNext(i) {
+      if (i >= urls.length) { S.images[key] = null; return resolve(null); }
+      var img = new Image();
+      img.onload = function () { S.images[key] = urls[i]; resolve(urls[i]); };
+      img.onerror = function () { tryNext(i + 1); };
+      img.src = urls[i];
+    })(0);
+  });
+  return S.images['p-' + key];
+}
+
+/* ---------- Data model ---------- */
+function sectionOf(type) {
+  var t = String(type).toLowerCase();
+  if (/^(item|keepsake|cabin item)s?$/.test(t)) return 'items';
+  if (/scan|collectible|intel/.test(t)) return 'scan';
+  if (/gear|license|upgrade|weapon|armor|mod/.test(t)) return 'gear';
+  return 'missions';
+}
+function buildGame(game, payload) {
+  var h = payload.header;
+  var col = function (name) { return h.indexOf(name); };
+  var C = {
+    id: col('ID'), type: col('Type'), cat: col('Category'), group: col('Group'), name: col('Name'), about: col('About'),
+    opens: col('Opens after'), canFinish: col('Can finish after'), due: col('Due before'),
+    avail: col('Available when'), how: col('How to get it'), where: col('Where'), what: col('What to do'),
+    reward: col('Reward'), checked: col('Checked'), checkNote: col('Check notes'), war: col('War assets'), notes: col('Notes'), linked: col('Linked ID'), source: col('Source')
+  };
+  var items = payload.rows.map(function (r) {
+    var it = {};
+    Object.keys(C).forEach(function (k) { it[k] = C[k] >= 0 ? String(r[C[k]] || '').trim() : ''; });
+    it.section = sectionOf(it.type);
+    return it;
+  });
+  var byId = {}, byName = {};
+  items.forEach(function (it) { byId[it.id] = it; if (!byName[norm(it.name)]) byName[norm(it.name)] = it; });
+  var stageMap = {};
+  (S.stages[game] || []).forEach(function (st) {
+    stageMap[norm(st.stage)] = st.order;
+    stageMap[norm(st.mission)] = st.order;
+  });
+  items.forEach(function (it) {
+    it.dueOrd = it.due ? (stageMap[norm(it.due)] || null) : null;
+    it.openOrd = it.opens ? (stageMap[norm(it.opens)] || null) : 0;
+    it.openDep = (it.opens && it.openOrd === null) ? byName[norm(it.opens)] || null : null;
+    var main = stageMap[norm(it.name)];
+    it.stageSet = /main/i.test(it.type) && main ? main : null;
+  });
+  S.data[game] = { items: items, byId: byId, stageMap: stageMap };
+}
+function stageName(game, order) {
+  var st = (S.stages[game] || []).find(function (s) { return s.order === order; });
+  return st ? st.stage : '';
+}
+function lastStage() { return S.run ? (S.run.stages[S.game] || 0) : 0; }
+function isDone(id) { return !!(S.progress[id] && S.progress[id].done); }
+
+function notForMe(it) {
+  if (S.game !== 'ME1' || !S.run || !S.run.background) return false;
+  var txt = it.avail + ' ' + it.cat + ' ' + it.group;
+  var bgs = ['Spacer', 'Colonist', 'Earthborn'];
+  var hit = bgs.filter(function (b) { return txt.indexOf(b) >= 0; });
+  return hit.length > 0 && hit.indexOf(S.run.background) < 0;
+}
+function status(it) {
+  if (notForMe(it)) return 'na';
+  if (isDone(it.id)) return 'done';
+  var last = lastStage();
+  if (it.dueOrd !== null && it.dueOrd <= last) return 'missed';
+  var open = it.openDep ? isDone(it.openDep.id) : (it.openOrd === null || it.openOrd <= last);
+  if (!open) return 'locked';
+  if (it.dueOrd !== null && it.dueOrd === last + 1) return 'due';
+  return 'open';
+}
+function gameItems() { return S.data[S.game] ? S.data[S.game].items : []; }
+function counted(list) { return list.filter(function (it) { return status(it) !== 'na'; }); }
+
+/* ---------- Toast ---------- */
+var toastTimer;
+function toast(msg, actionLabel, action) {
+  var el = document.getElementById('toast');
+  el.innerHTML = '<span>' + esc(msg) + '</span>' + (actionLabel ? '<button type="button">' + esc(actionLabel) + '</button>' : '');
+  if (actionLabel) el.querySelector('button').onclick = function () { el.classList.remove('show'); action(); };
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 5000);
+}
+
+/* ---------- Actions ---------- */
+function toggle(id, done, quiet) {
+  var prev = isDone(id);
+  S.progress[id] = Object.assign({}, S.progress[id] || { note: '' }, { done: done });
+  var it = S.data[S.game] && S.data[S.game].byId[id];
+  var stageBefore = lastStage();
+  if (done && it && it.stageSet && it.stageSet > stageBefore) {
+    S.run.stages[S.game] = it.stageSet;
+    call('setStage', S.run.id, S.game, it.stageSet).catch(fail);
+  }
+  // Finishing a mission also checks off the scan target it links to (one way only).
+  var auto = [];
+  if (done && it && it.section === 'missions') {
+    (it.linked || '').split(/[,;\s]+/).forEach(function (lid) {
+      var l = S.data[S.game].byId[lid];
+      if (l && l.section === 'scan' && !isDone(lid)) {
+        auto.push(lid);
+        S.progress[lid] = Object.assign({}, S.progress[lid] || { note: '' }, { done: true });
+        call('setDone', S.run.id, lid, true).catch(fail);
+      }
+    });
+  }
+  render();
+  call('setDone', S.run.id, id, done).catch(function (e) {
+    S.progress[id].done = prev; render(); fail(e);
+  });
+  if (!quiet && it) {
+    var msg = (done ? 'Done: ' : 'Not done: ') + it.name + (auto.length ? ' (and its scan)' : '');
+    toast(msg, 'Undo', function () {
+      auto.forEach(function (lid) {
+        S.progress[lid].done = false;
+        call('setDone', S.run.id, lid, false).catch(fail);
+      });
+      if (S.run.stages[S.game] !== stageBefore) {
+        S.run.stages[S.game] = stageBefore;
+        call('setStage', S.run.id, S.game, stageBefore).catch(fail);
+      }
+      toggle(id, prev, true);
+    });
+  }
+}
+function setStage(order) {
+  var before = lastStage();
+  S.run.stages[S.game] = order;
+  render();
+  call('setStage', S.run.id, S.game, order).catch(fail);
+  var name = stageName(S.game, order);
+  toast(order ? 'Last finished: ' + name : 'Back to the start', 'Undo', function () {
+    S.run.stages[S.game] = before; render();
+    call('setStage', S.run.id, S.game, before).catch(fail);
+  });
+}
+function answerOf(id) { var p = S.progress[id]; return p && p.done ? (p.note || '') : ''; }
+function pickChoice(id, opt) {
+  var c = (S.choices || []).find(function (x) { return x.id === id; });
+  if (!c) return;
+  var cur = answerOf(id), next;
+  if (c.many) {
+    var list = cur ? cur.split(', ') : [];
+    var none = c.options[0];
+    if (opt === none) list = list.indexOf(none) >= 0 ? [] : [none];
+    else {
+      list = list.filter(function (v) { return v !== none; });
+      list = list.indexOf(opt) >= 0 ? list.filter(function (v) { return v !== opt; }) : list.concat([opt]);
+      list = c.options.filter(function (o) { return list.indexOf(o) >= 0; });
+    }
+    next = list.join(', ');
+  } else {
+    next = cur === opt ? '' : opt;
+  }
+  S.progress[id] = Object.assign({}, S.progress[id] || {}, { done: !!next, note: next });
+  render();
+  call('setChoice', S.run.id, id, next).catch(fail);
+}
+function choiceRow(c) {
+  var ans = answerOf(c.id);
+  var picked = c.many ? (ans ? ans.split(', ') : []) : [ans];
+  return '<div class="choice"><div class="q">' + esc(c.question) + (c.many ? ' <span class="muted">(pick all that apply)</span>' : '') + '</div>' +
+    '<div class="chips">' + c.options.map(function (o) {
+      return '<button type="button" class="chip" data-choice="' + esc(c.id) + '" data-opt="' + esc(o) + '" aria-pressed="' + (picked.indexOf(o) >= 0) + '">' + esc(o) + '</button>';
+    }).join('') + '</div>' + (c.notes ? '<div class="cnote muted">' + esc(c.notes) + '</div>' : '') + '</div>';
+}
+function choicesHtml(game, last) {
+  var all = (S.choices || []).filter(function (c) { return c.game === game; });
+  var GAMES = ['ME1', 'ME2', 'ME3'];
+  var earlier = GAMES.slice(0, GAMES.indexOf(game)).filter(function (g) { return S.run.games.indexOf(g) < 0; });
+  var past = (S.choices || []).filter(function (c) { return earlier.indexOf(c.game) >= 0; });
+  if (!all.length && !past.length) return '';
+  var sm = (S.data[game] && S.data[game].stageMap) || {};
+  var shown = all.filter(function (c) {
+    var ord = c.after ? sm[norm(c.after)] : null;
+    return (c.mission && isDone(c.mission)) || (ord && ord <= last);
+  });
+  var answered = all.filter(function (c) { return answerOf(c.id); }).length;
+  var h = '<section class="card choices" aria-label="Your choices"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>Your choices</h2><span class="muted">' + answered + ' of ' + all.length + ' recorded</span></div>';
+  if (!shown.length) {
+    h += '<p class="soft" style="margin:0">Big decisions show up here once you finish the mission they happen in.</p>';
+  } else {
+    h += '<div class="clist">' + shown.map(choiceRow).join('') + '</div>';
+  }
+  var hidden = all.length - shown.length;
+  if (hidden > 0) h += '<p class="muted" style="margin:14px 0 0;font-size:13px">' + hidden + ' more unlock as you play.</p>';
+  if (past.length) {
+    var pastDone = past.filter(function (c) { return answerOf(c.id); }).length;
+    h += '<details class="past"><summary>From earlier games (' + pastDone + ' of ' + past.length + ' recorded)</summary>' +
+      '<p class="muted" style="margin:6px 0 12px;font-size:13px">This run starts in ' + game + ', so record what happened in your ' + earlier.join(' and ') + ' save here, or <button type="button" class="linkbtn" data-imp="start">answer them as a questionnaire</button>. The story recaps use these.</p>' +
+      '<div class="clist">' + past.map(choiceRow).join('') + '</div></details>';
+  }
+  return h + '</section>';
+}
+function setEnding(value) {
+  if (!S.run.endings) S.run.endings = {};
+  var before = S.run.endings[S.game] || '';
+  S.run.endings[S.game] = value;
+  render();
+  call('setEnding', S.run.id, S.game, value).catch(fail);
+  if (value) toast('Ending saved: ' + value, 'Undo', function () {
+    S.run.endings[S.game] = before; render();
+    call('setEnding', S.run.id, S.game, before).catch(fail);
+  });
+}
+function saveNote(id, note) {
+  S.progress[id] = Object.assign({}, S.progress[id] || { done: false }, { note: note });
+  call('setNote', S.run.id, id, note).then(function () { toast('Note saved'); }).catch(fail);
+}
+
+/* ---------- Navigation ---------- */
+function go(view, opts) {
+  opts = opts || {};
+  S.view = view;
+  if (opts.status) S.f.status = opts.status;
+  if (opts.q !== undefined) S.f.q = opts.q;
+  if (opts.resetFilters) { S.f.cat = 'All'; S.f.q = opts.q || ''; S.f.status = opts.status || 'open'; }
+  S.limit = 150;
+  window.scrollTo(0, 0);
+  render();
+}
+function openRun(runId) {
+  var run = S.runs.find(function (r) { return r.id === runId; });
+  if (!run) return;
+  S.run = run;
+  store('sl-run', run.id);
+  app.innerHTML = '<div class="loading"><div class="spinner" aria-hidden="true"></div><p>Loading your playthrough…</p></div>';
+  call('getProgress', run.id).then(function (p) {
+    S.progress = p;
+    return switchGame(run.games.indexOf(run.current) >= 0 ? run.current : run.games[0], true);
+  }).then(function () { go('dash'); }).catch(fail);
+}
+function switchGame(game, silent) {
+  S.game = game;
+  document.documentElement.style.setProperty('--accent', ACCENT[game]);
+  if (S.run && S.run.current !== game) { S.run.current = game; call('setCurrentGame', S.run.id, game).catch(fail); }
+  var ready = S.data[game] ? Promise.resolve() : call('getGameData', game).then(function (d) { buildGame(game, d); });
+  if (!silent) app.innerHTML = '<div class="loading"><div class="spinner" aria-hidden="true"></div><p>Loading ' + GAME_NAMES[game] + '…</p></div>';
+  return ready.then(function () { if (!silent) render(); });
+}
+
+/* ---------- Rendering ---------- */
+function render() {
+  var v = S.view;
+  if (v === 'home') return renderHome();
+  if (v === 'new') return renderNew();
+  if (v === 'about') return renderAbout();
+  if (!S.run || !S.data[S.game]) return renderHome();
+  if (v === 'dash') return renderDash();
+  if (v === 'sheet') return renderSheet();
+  if (v === 'import') return renderImport();
+  return renderList(v);
+}
+
+function topbar(inRun) {
+  var html = '<header class="topbar"><button class="brand" data-go="home" aria-label="Shepard\'s Log home">' +
+    '<svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent)"/><path d="M6 17 L14 6 L22 17 L14 13 Z" fill="var(--accent)"/></svg>' +
+    "Shepard's Log</button>";
+  if (inRun) {
+    html += '<nav class="tabs" aria-label="Sections">' +
+      tabBtn('dash', 'Dashboard') + activeSections().map(function (s) { return tabBtn(s.key, sectionLabel(s.key)); }).join('') + tabBtn('sheet', 'Shepard') + '</nav>';
+    html += '<div class="row" style="align-items:center;gap:12px">';
+    html += '<button type="button" class="runlabel" data-go="sheet" title="Character sheet">' + esc(S.run.shepard) + (S.run.cls ? ' · ' + esc(S.run.cls) : '') + '</button>';
+    if (S.run.games.length > 1) {
+      html += '<label class="gamesel"><span class="sr">Game</span><select data-gamesel>' + S.run.games.map(function (g) {
+        return '<option value="' + g + '"' + (g === S.game ? ' selected' : '') + '>' + esc(GAME_NAMES[g]) + '</option>';
+      }).join('') + '</select></label>';
+    } else {
+      html += '<span class="pill">' + S.game + '</span>';
+    }
+    html += '</div>';
+  } else {
+    html += '<div class="row" style="align-items:center;gap:8px"><button class="btn" data-go="about">About</button></div>';
+  }
+  return html + '</header>';
+}
+function tabBtn(key, label) {
+  return '<button type="button" class="tab" data-go="' + key + '"' + (S.view === key ? ' aria-current="page"' : '') + '>' + label + '</button>';
+}
+function bottomNav() {
+  var b = function (key, label, ic) {
+    return '<button type="button" data-go="' + key + '"' + (S.view === key ? ' aria-current="page"' : '') + '>' + icon(ic) + label + '</button>';
+  };
+  return '<nav class="bottomnav" aria-label="Main">' + b('dash', 'Today', 'dash') + b('missions', 'Missions', 'missions') +
+    b('scan', sectionLabel('scan'), 'scan') + b('gear', 'Gear', 'gear') +
+    (activeSections().some(function (s) { return s.key === 'items'; }) ? b('items', 'Items', 'gear') : '') + b('sheet', 'Shepard', 'person') + '</nav>';
+}
+function sectionLabel(key) {
+  if (key === 'scan') return S.game === 'ME1' ? 'Collectibles' : 'Scanning';
+  return SECTIONS.find(function (s) { return s.key === key; }).label;
+}
+
+/* Home */
+function renderHome() {
+  setBg('home');
+  document.documentElement.style.setProperty('--accent', '#8fd3ff');
+  var runs = S.runs.slice().reverse();
+  var cur = S.runs.find(function (r) { return r.id === load('sl-run'); }) || runs[0];
+  var h = topbar(false) + '<div class="wrap"><div class="hero"><h1>Your playthroughs</h1><p>Pick up where you left off, or start a fresh run.</p></div>';
+  if (!cur) {
+    h += '<section class="card pad" style="text-align:center;padding:40px"><h2 style="font-size:30px">No playthroughs yet</h2>' +
+      '<p class="muted">Start one to get a fresh checklist for the games you are playing.</p>' +
+      '<button class="btn primary" data-go="new">Start a new playthrough</button></section>';
+  } else {
+    var g = cur.current || cur.games[0];
+    var lastSt = cur.stages[g] ? stageName(g, cur.stages[g]) : '';
+    h += '<section class="card runcard"><div class="grow" style="flex:1 1 340px;display:flex;flex-direction:column;gap:10px">' +
+      '<span style="font-size:13px;color:var(--accent);font-weight:600;letter-spacing:.04em">CURRENT RUN</span>' +
+      '<h2>' + esc(GAME_NAMES[g]) + '</h2>' +
+      '<span class="muted">' + esc([cur.shepard + ' Shepard', cur.cls, cur.background].filter(Boolean).join(' · ')) + ' · started ' + esc(cur.started) + '</span>' +
+      '<div class="row" style="gap:8px;margin-top:6px"><span class="pill">' + (lastSt ? 'Last finished: ' + esc(lastSt) : 'Not started yet') + '</span>' + (cur.endings && cur.endings[g] ? '<span class="pill">Ending: ' + esc(cur.endings[g]) + '</span>' : '') + '<span class="pill">' + esc(cur.games.join(' · ')) + '</span></div>' +
+      '<div class="row" style="gap:12px;margin-top:14px"><button class="btn primary" data-run="' + cur.id + '">Continue run</button></div></div>' +
+      '<div class="stats">' + cur.games.map(function (gg) {
+        return '<div class="stat"><div class="k">' + esc(GAME_NAMES[gg]) + '</div><div class="v">' + pct(cur.doneByGame[gg], cur.totals[gg]) + '%</div><div class="bar"><i style="width:' + pct(cur.doneByGame[gg], cur.totals[gg]) + '%"></i></div></div>';
+      }).join('') + '<div class="stat"><div class="k">Overall</div><div class="v">' + pct(cur.done, cur.total) + '%</div><div class="muted" style="font-size:13px">' + cur.done + ' of ' + cur.total + '</div></div></div></section>';
+    h += '<div class="row" style="justify-content:space-between;align-items:center;margin:36px 0 14px"><h2 style="font-size:26px">All runs</h2><button class="btn ghost" data-go="new">+ Start a new playthrough</button></div>';
+    h += '<div class="card" style="overflow-x:auto"><table class="runs"><thead><tr><th>Shepard</th><th>Games</th><th>Started</th><th>Progress</th><th><span style="position:absolute;left:-9999px">Open</span></th></tr></thead><tbody>' +
+      runs.map(function (r) {
+        return '<tr><td>' + esc(r.shepard) + (r.cls ? ' <span class="muted">· ' + esc(r.cls) + '</span>' : '') + '</td><td>' + esc(r.games.join(', ')) + '</td><td>' + esc(r.started) + '</td>' +
+          '<td style="min-width:160px"><div class="row" style="align-items:center;gap:10px;flex-wrap:nowrap"><div class="bar grow" style="flex:1"><i style="width:' + pct(r.done, r.total) + '%"></i></div><span>' + pct(r.done, r.total) + '%</span></div></td>' +
+          '<td><button data-run="' + r.id + '">Open</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  h += '</div>';
+  app.innerHTML = h;
+}
+
+/* New playthrough */
+function renderNew() {
+  setBg('home');
+  var classes = ['Soldier', 'Engineer', 'Adept', 'Infiltrator', 'Sentinel', 'Vanguard'];
+  var bgs = ['Spacer', 'Colonist', 'Earthborn'];
+  var h = topbar(false) + '<div class="wrap"><form class="form" id="newrun">' +
+    '<div><h1 style="font-size:44px">New playthrough</h1><p class="soft" style="margin:8px 0 0">Adds a fresh progress tab to your sheet. Your old runs stay as they are.</p></div>' +
+    '<fieldset style="border:0;padding:0;margin:0"><legend class="lbl">Games in this run</legend><div class="gametiles">' +
+    ['ME1', 'ME2', 'ME3'].map(function (g) {
+      return '<label class="gametile" data-img="' + g.toLowerCase() + '"><input type="checkbox" name="games" value="' + g + '" checked style="width:20px;height:20px;accent-color:var(--accent)"><b>' + g + '</b><span style="font-size:12px;color:#dfe5f2">' + esc(GAME_NAMES[g]) + '</span></label>';
+    }).join('') + '</div></fieldset>' +
+    '<label class="field"><span class="lbl">Shepard\'s first name</span><input name="shepard" required autocomplete="off" placeholder="Jane"></label>' +
+    '<fieldset style="border:0;padding:0;margin:0"><legend class="lbl">Class</legend><div class="seg">' + classes.map(function (c, i) {
+      return '<label><input type="radio" name="cls" value="' + c + '"' + (i === 5 ? ' checked' : '') + '>' + c + '</label>';
+    }).join('') + '</div></fieldset>' +
+    '<fieldset style="border:0;padding:0;margin:0"><legend class="lbl">Background <span style="font-weight:400">(changes one ME1 side mission)</span></legend><div class="seg">' + bgs.map(function (b, i) {
+      return '<label><input type="radio" name="background" value="' + b + '"' + (i === 0 ? ' checked' : '') + '>' + b + '</label>';
+    }).join('') + '</div></fieldset>' +
+    '<div class="row"><button type="submit" class="btn primary" style="flex:1">Start playthrough</button><button type="button" class="btn" data-go="home">Cancel</button></div>' +
+    '</form></div>';
+  app.innerHTML = h;
+  app.querySelectorAll('.gametile').forEach(function (t) {
+    getImage(t.getAttribute('data-img')).then(function (url) { if (url) t.style.backgroundImage = 'url(' + url + ')'; });
+  });
+  document.getElementById('newrun').onsubmit = function (e) {
+    e.preventDefault();
+    var fd = new FormData(e.target);
+    var form = { games: fd.getAll('games'), shepard: fd.get('shepard'), cls: fd.get('cls'), background: fd.get('background') };
+    if (!form.games.length) { toast('Pick at least one game.'); return; }
+    var btn = e.target.querySelector('[type=submit]');
+    btn.disabled = true; btn.textContent = 'Setting up…';
+    call('createRun', form).then(function (id) {
+      return call('getRunsSummary').then(function (runs) { S.runs = runs; openRun(id); });
+    }).catch(function (err) { btn.disabled = false; btn.textContent = 'Start playthrough'; fail(err); });
+  };
+}
+
+/* About */
+function renderAbout() {
+  setBg('home');
+  app.innerHTML = topbar(false) + '<div class="wrap"><div class="card pad" style="max-width:720px;margin:24px auto">' +
+    '<h1 style="font-size:40px;margin-bottom:12px">About</h1>' +
+    '<p>Shepard\'s Log tracks one playthrough at a time of the Mass Effect Legendary Edition trilogy. The checklist lives in the master sheet; each run gets its own progress tab.</p>' +
+    '<h2 style="font-size:22px;margin:20px 0 8px">Checklist sources</h2><p class="soft">Built on the community checklists by u/CogWolf and u/_Teryx_, with details from the Mass Effect Wiki. Full credits are on the sheet\'s About tab.</p>' +
+    '<h2 style="font-size:22px;margin:20px 0 8px">Images</h2><p class="soft">Backgrounds from NASA\'s Cosmic Desktop &amp; Phone Wallpapers (NASA Goddard Space Flight Center): Arp 142 (NASA-ESA/STScI/AURA/JPL-Caltech); CW Leonis, Cepheus B and C (NASA/JPL-Caltech); NGC 1929 (NASA/CXC/U.Mich./S.Oey, NASA/JPL, ESO/WFI/2.2-meter); the Whirlpool Galaxy (NASA/JPL-Caltech, IPAC); W39 (NASA/JPL-Caltech/University of Wisconsin); the Rosette Nebula (NASA/JPL-Caltech/UCLA). Full image credits are in CREDITS.md on GitHub.</p>' +
+    '<p class="muted" style="font-size:14px;margin-top:20px">Mass Effect is a trademark of Electronic Arts. This is an unofficial fan tool.</p>' +
+    '<button class="btn" data-go="home" style="margin-top:12px">Back</button></div></div>';
+}
+
+/* Import questionnaire: record what happened in earlier games that aren't part of this run. */
+function earlierGames() {
+  var GAMES = ['ME1', 'ME2', 'ME3'];
+  if (!S.run) return [];
+  var first = Math.min.apply(null, S.run.games.map(function (g) { return GAMES.indexOf(g); }));
+  return GAMES.slice(0, first);
+}
+function importQuestions() {
+  var qs = [];
+  earlierGames().forEach(function (g) {
+    (S.choices || []).filter(function (c) { return c.game === g; }).forEach(function (c) {
+      qs.push({ kind: 'choice', game: g, id: c.id, question: c.question, options: c.options, many: c.many, notes: c.notes });
+    });
+    if (ENDINGS[g]) qs.push({ kind: 'ending', game: g, id: 'end-' + g, question: 'How did ' + GAME_NAMES[g] + ' end?', options: ENDINGS[g], many: false, notes: '' });
+  });
+  return qs;
+}
+function impAnswer(q) {
+  return q.kind === 'ending' ? ((S.run.endings || {})[q.game] || '') : answerOf(q.id);
+}
+function impSet(q, value) {
+  if (q.kind === 'ending') {
+    if (!S.run.endings) S.run.endings = {};
+    S.run.endings[q.game] = value;
+    call('setEnding', S.run.id, q.game, value).catch(fail);
+  } else {
+    S.progress[q.id] = Object.assign({}, S.progress[q.id] || {}, { done: !!value, note: value });
+    call('setChoice', S.run.id, q.id, value).catch(fail);
+  }
+}
+function impPick(opt) {
+  var qs = importQuestions(), q = qs[S.imp.step];
+  if (!q) return;
+  if (q.many) {
+    var cur = impAnswer(q), list = cur ? cur.split(', ') : [], none = q.options[0];
+    if (opt === none) list = list.indexOf(none) >= 0 ? [] : [none];
+    else {
+      list = list.filter(function (v) { return v !== none; });
+      list = list.indexOf(opt) >= 0 ? list.filter(function (v) { return v !== opt; }) : list.concat([opt]);
+      list = q.options.filter(function (o) { return list.indexOf(o) >= 0; });
+    }
+    impSet(q, list.join(', '));
+    render();
+  } else {
+    impSet(q, opt);
+    render();
+    setTimeout(function () { if (S.view === 'import' && S.imp.step === qs.indexOf(q)) { S.imp.step++; render(); } }, 220);
+  }
+}
+function impNav(action, i) {
+  var n = importQuestions().length;
+  if (action === 'next' || action === 'skip') S.imp.step = Math.min(S.imp.step + 1, n);
+  else if (action === 'back') S.imp.step = Math.max(S.imp.step - 1, 0);
+  else if (action === 'goto') S.imp.step = Math.max(0, Math.min(Number(i) || 0, n));
+  else if (action === 'start') { S.imp.step = 0; return go('import'); }
+  else if (action === 'dismiss') { store('sl-imp-hide-' + S.run.id, '1'); return render(); }
+  render();
+}
+function renderImport() {
+  setBg(S.game.toLowerCase());
+  var qs = importQuestions(), eg = earlierGames();
+  var h = topbar(true) + '<div class="wrap"><section class="imp">';
+  if (!qs.length) {
+    h += '<div class="card pad"><h1 style="font-size:30px">Nothing to import</h1><p class="soft">This run starts with Mass Effect 1, so there are no earlier games to fill in.</p>' +
+      '<button class="btn" data-go="dash">Back to the dashboard</button></div></section></div>' + bottomNav();
+    app.innerHTML = h; return;
+  }
+  var step = S.imp.step, done = qs.filter(function (q) { return impAnswer(q); }).length;
+  h += '<div class="imp-head"><div><div class="muted">Import your history · ' + esc(eg.map(function (g) { return GAME_NAMES[g]; }).join(' and ')) + '</div>' +
+    '<h1>' + (step < qs.length ? 'What happened in your last save?' : 'Your history') + '</h1></div>' +
+    '<button class="btn ghost" data-go="dash">Done for now</button></div>';
+  h += '<div class="imp-prog"><div class="bar"><i style="width:' + pct(Math.min(step, qs.length), qs.length) + '%"></i></div>' +
+    '<span class="muted">' + (step < qs.length ? 'Question ' + (step + 1) + ' of ' + qs.length : done + ' of ' + qs.length + ' answered') + '</span></div>';
+  if (step < qs.length) {
+    var q = qs[step], ans = impAnswer(q), picked = q.many ? (ans ? ans.split(', ') : []) : [ans];
+    h += '<div class="card imp-card"><div class="imp-game">' + esc(GAME_NAMES[q.game]) + (q.kind === 'ending' ? ' · Ending' : '') + '</div>' +
+      '<h2>' + esc(q.question) + '</h2>' + (q.many ? '<p class="muted" style="margin:-6px 0 14px">Pick all that apply.</p>' : '') +
+      '<div class="imp-opts">' + q.options.map(function (o) {
+        return '<button type="button" class="imp-opt" data-imp="pick" data-opt="' + esc(o) + '" aria-pressed="' + (picked.indexOf(o) >= 0) + '">' + esc(o) + '</button>';
+      }).join('') + '</div>' + (q.notes ? '<p class="muted imp-note">' + esc(q.notes) + '</p>' : '') +
+      '<div class="imp-nav"><button type="button" class="btn ghost" data-imp="back"' + (step === 0 ? ' disabled' : '') + '>Back</button>' +
+      (q.many ? '<button type="button" class="btn primary" data-imp="next">Next</button>' :
+        '<button type="button" class="btn ghost" data-imp="skip">' + (ans ? 'Next' : "Skip, I don't remember") + '</button>') + '</div></div>';
+  } else {
+    h += '<div class="card imp-card"><p class="soft" style="margin-top:0">This is what the app now knows about your earlier games. Your recaps and character sheet use it. Tap any answer to change it.</p>' +
+      eg.map(function (g) {
+        return '<div class="imp-sum"><div class="imp-game">' + esc(GAME_NAMES[g]) + '</div>' + qs.map(function (q, i) {
+          if (q.game !== g) return '';
+          var a = impAnswer(q);
+          return '<button type="button" class="imp-row" data-imp="goto" data-i="' + i + '"><span>' + esc(q.question) + '</span><b' + (a ? '' : ' class="muted"') + '>' + esc(a || 'Skipped') + '</b></button>';
+        }).join('') + '</div>';
+      }).join('') +
+      '<div class="imp-nav"><button type="button" class="btn ghost" data-imp="goto" data-i="0">Start over</button><button type="button" class="btn primary" data-go="dash">Back to the dashboard</button></div></div>';
+  }
+  h += '</section></div>' + bottomNav();
+  app.innerHTML = h;
+}
+function importBanner() {
+  var qs = importQuestions();
+  if (!qs.length || load('sl-imp-hide-' + S.run.id)) return '';
+  if (qs.some(function (q) { return impAnswer(q); })) return '';
+  return '<section class="card imp-banner"><div><b>Bring your history over</b><p class="soft">This run starts in ' + esc(GAME_NAMES[S.run.games[0]]) +
+    '. Answer ' + qs.length + ' quick questions about your ' + earlierGames().join(' and ') + ' save so your recaps and character sheet reflect it.</p></div>' +
+    '<div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="btn primary" data-imp="start">Start</button><button type="button" class="btn ghost" data-imp="dismiss">Not now</button></div></section>';
+}
+
+/* Character sheet */
+var CLASSES = ['Soldier', 'Engineer', 'Adept', 'Infiltrator', 'Sentinel', 'Vanguard'];
+var BACKGROUNDS = ['Spacer', 'Colonist', 'Earthborn'];
+var PSYCH = ['Sole Survivor', 'War Hero', 'Ruthless'];
+var GENDERS = ['Female', 'Male'];
+function sheetSelect(field, label, opts, val) {
+  return '<label class="sfield"><span>' + label + '</span><select data-field="' + field + '"><option value="">—</option>' +
+    opts.map(function (o) { return '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
+}
+function sheetInput(field, label, val, ph) {
+  return '<label class="sfield"><span>' + label + '</span><input type="text" data-field="' + field + '" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '"></label>';
+}
+function renderSheet() {
+  setBg(S.game.toLowerCase());
+  var r = S.run;
+  if (!S.portraits) S.portraits = {};
+  var pic = S.portraits[r.id];
+  if (pic === undefined) {
+    S.portraits[r.id] = 'loading';
+    call('getPortrait', r.id).then(function (u) { S.portraits[r.id] = u || ''; if (S.view === 'sheet') render(); })
+      .catch(function () { S.portraits[r.id] = ''; if (S.view === 'sheet') render(); });
+    pic = 'loading';
+  }
+  var h = topbar(true) + '<div class="wrap"><section class="csheet">';
+  // Portrait column
+  h += '<div class="cs-left"><div class="portrait">' +
+    (pic && pic !== 'loading' ? '<img src="' + pic + '" alt="Portrait of ' + esc(r.shepard) + ' Shepard">' :
+      '<div class="ph">' + (pic === 'loading' ? 'Loading…' : 'No portrait yet') + '</div>') +
+    '<i class="pc ptl"></i><i class="pc ptr"></i><i class="pc pbl"></i><i class="pc pbr"></i></div>' +
+    '<label class="btn upload">' + (pic && pic !== 'loading' ? 'Replace portrait' : 'Upload portrait') +
+    '<input type="file" accept="image/*" data-portrait hidden></label>' +
+    '<p class="muted hint">A screenshot of your Shepard works best. It\'s cropped to a portrait shape and stored in your sheet.</p></div>';
+  // Right column
+  h += '<div class="cs-right"><div class="nameplate"><span class="muted">Commander</span>' +
+    '<input class="cname" type="text" data-field="shepard" value="' + esc(r.shepard) + '" aria-label="First name"><span class="sname">Shepard</span></div>';
+  h += '<div class="cs-block"><h2>Dossier</h2><div class="sgrid">' +
+    sheetSelect('cls', 'Class', CLASSES, r.cls) +
+    sheetSelect('background', 'Pre-service history', BACKGROUNDS, r.background) +
+    sheetSelect('psych', 'Psych profile', PSYCH, r.psych) +
+    sheetSelect('gender', 'Gender', GENDERS, r.gender) +
+    sheetInput('face', 'Face code', r.face, 'Optional') +
+    '<label class="sfield"><span>Started</span><div class="static">' + esc(r.started) + '</div></label>' +
+    '</div></div>';
+  // Service record
+  h += '<div class="cs-block"><h2>Service record</h2><div class="record">' + r.games.map(function (g) {
+    var p;
+    if (S.data[g]) {
+      var sc = counted(S.data[g].items).filter(function (it) { return it.section === 'missions' || it.section === 'scan'; });
+      p = pct(sc.filter(function (it) { return isDone(it.id); }).length, sc.length);
+    } else {
+      p = pct((r.doneByGame || {})[g] || 0, (r.totals || {})[g] || 0);
+    }
+    var st = r.stages[g] ? stageName(g, r.stages[g]) : '';
+    var end = r.endings && r.endings[g];
+    return '<div class="rec"><div class="rg">' + g + '</div><div class="rbody"><b>' + esc(GAME_NAMES[g]) + '</b>' +
+      '<span class="muted">' + (end ? 'Ending: ' + esc(end) : st ? 'Last finished: ' + esc(st) : 'Not started') + '</span></div>' +
+      '<div class="rpct">' + p + '%</div></div>';
+  }).join('') + '</div></div>';
+  // Defining choices
+  var GAMES = ['ME1', 'ME2', 'ME3'];
+  var made = (S.choices || []).filter(function (c) { return answerOf(c.id); });
+  h += '<div class="cs-block"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>Defining choices</h2>' +
+    (earlierGames().length ? '<button type="button" class="linkbtn" data-imp="start">Import ' + earlierGames().join(' and ') + ' choices</button>' : '') + '</div>';
+  if (!made.length) {
+    h += '<p class="soft" style="margin:0">Choices you record on the dashboard show up here.</p>';
+  } else {
+    h += GAMES.filter(function (g) { return made.some(function (c) { return c.game === g; }); }).map(function (g) {
+      return '<div class="cgame"><div class="muted">' + esc(GAME_NAMES[g]) + '</div><dl>' + made.filter(function (c) { return c.game === g; }).map(function (c) {
+        return '<dt>' + esc(c.question) + '</dt><dd>' + esc(answerOf(c.id)) + '</dd>';
+      }).join('') + '</dl></div>';
+    }).join('');
+  }
+  h += '</div>';
+  h += '<div class="cs-block"><h2>Notes</h2><textarea data-field="notes" rows="4" placeholder="Anything else about this Shepard: build, squad favorites, headcanon…">' + esc(r.notes || '') + '</textarea></div>';
+  h += '</div></section></div>' + bottomNav();
+  app.innerHTML = h;
+}
+function saveField(field, value) {
+  S.run[field] = value;
+  var match = S.runs.find(function (x) { return x.id === S.run.id; });
+  if (match && match !== S.run) match[field] = value;
+  call('setRunField', S.run.id, field, value).then(function () { toast('Saved'); }).catch(fail);
+  if (field === 'shepard' || field === 'cls') render();
+}
+function uploadPortrait(file) {
+  if (!file || !/^image\//.test(file.type)) { toast('Pick an image file.'); return; }
+  var reader = new FileReader();
+  reader.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      // Crop to a 4:5 portrait from the center, then shrink so it fits in the sheet.
+      var W = 480, H = 600, ratio = W / H;
+      var sw = img.width, sh = img.height, sx = 0, sy = 0;
+      if (sw / sh > ratio) { sw = sh * ratio; sx = (img.width - sw) / 2; } else { sh = sw / ratio; sy = (img.height - sh) / 4; }
+      var c = document.createElement('canvas'); c.width = W; c.height = H;
+      c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+      var q = 0.85, url = c.toDataURL('image/jpeg', q);
+      while (url.length > 400000 && q > 0.4) { q -= 0.1; url = c.toDataURL('image/jpeg', q); }
+      var before = S.portraits[S.run.id];
+      S.portraits[S.run.id] = url;
+      render();
+      call('setPortrait', S.run.id, url).then(function () { toast('Portrait saved'); })
+        .catch(function (e) { S.portraits[S.run.id] = before; render(); fail(e); });
+    };
+    img.onerror = function () { toast("Couldn't read that image."); };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+/* Dashboard */
+function renderDash() {
+  setBg(S.game.toLowerCase());
+  var items = counted(gameItems());
+  var scoredKeys = SECTIONS.filter(function (s) { return s.scored; }).map(function (s) { return s.key; });
+  var scored = items.filter(function (it) { return scoredKeys.indexOf(it.section) >= 0; });
+  var done = scored.filter(function (it) { return isDone(it.id); }).length;
+  var last = lastStage();
+  var stages = S.stages[S.game] || [];
+  var next = stages.find(function (s) { return s.order === last + 1; });
+  var due = items.filter(function (it) { return status(it) === 'due'; });
+  var h = topbar(true) + '<div class="wrap">';
+  h += '<div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="soft" style="font-size:14px">' + esc(GAME_NAMES[S.game]) + ' · overall</div>' +
+    '<div class="big">' + pct(done, scored.length) + '% <small>complete</small></div>' +
+    '<p class="soft" style="margin:8px 0 0">' + done + ' of ' + scored.length + ' missions and ' + sectionLabel('scan').toLowerCase() + ' done.' + (last ? ' Last finished: ' + esc(stageName(S.game, last)) + '.' : ' Tap a mission on the timeline when you finish it.') + '</p></div>';
+  if (next && due.length) h += '<a class="btn danger" href="#due">' + due.length + ' due before ' + esc(next.stage) + ' ↓</a>';
+  h += '</div>';
+
+  h += importBanner();
+  h += '<div class="bars">' + activeSections().map(function (s) {
+    var list = items.filter(function (it) { return it.section === s.key; });
+    var d = list.filter(function (it) { return isDone(it.id); }).length;
+    return '<button type="button" class="card barcard" data-go="' + s.key + '" style="text-align:left;cursor:pointer;color:var(--text)">' +
+      '<div class="top"><span class="lbl">' + cardIcon(s.key) + '<span class="muted">' + sectionLabel(s.key) + '</span></span><b class="pctv">' + pct(d, list.length) + '%</b></div>' +
+      '<div class="bar"><i style="width:' + pct(d, list.length) + '%"></i></div>' +
+      '<div class="foot"><span>' + d + ' / ' + list.length + '</span>' + (s.scored ? '' : '<span>Not in overall</span>') + '</div></button>';
+  }).join('') + '</div>';
+
+  // Timeline
+  var cols = stages.length;
+  var dueBy = {};
+  items.forEach(function (it) { if (it.dueOrd !== null && it.dueOrd > last && !isDone(it.id)) dueBy[it.dueOrd] = (dueBy[it.dueOrd] || 0) + 1; });
+  var lastIdx = stages.findIndex(function (s) { return s.order === last; });
+  h += '<section class="card timeline" aria-label="Story timeline"><div class="tl" style="grid-template-columns:repeat(' + cols + ',minmax(62px,1fr));min-width:' + (cols * 66) + 'px">' +
+    '<div class="rail" style="left:' + (50 / cols) + '%;right:' + (50 / cols) + '%"></div>' +
+    (lastIdx > 0 ? '<div class="rail done" style="left:' + (50 / cols) + '%;width:' + (lastIdx * 100 / cols) + '%"></div>' : '') +
+    stages.map(function (s) {
+      var cls = s.order <= last ? 'past' : '';
+      if (s.order === last) cls += ' here';
+      if (s.order === last + 1) cls += ' next';
+      var isEnd = s === stages[stages.length - 1];
+      if (isEnd) cls += ' end';
+      var count = dueBy[s.order];
+      var sub = isEnd && endingOf(S.game) ? '<div class="ct ending-name">' + esc(endingOf(S.game)) + '</div>' :
+        s.order === last ? '<div class="ct muted">You are here</div>' :
+        isEnd && !count ? '<div class="ct muted">The end</div>' :
+        count ? '<div class="ct" style="color:' + (s.order === last + 1 ? 'var(--red)' : 'var(--amber)') + ';font-weight:600">' + count + ' due</div>' : '';
+      var target = s.order === last ? s.order - 1 : s.order;
+      return '<button type="button" class="node ' + cls + '" data-stage="' + target + '" title="' + esc(s.mission) + (s.notes ? ' — ' + esc(s.notes) : '') + '"' +
+        (s.onTimeline ? '' : ' style="opacity:.75"') + ' aria-label="' + esc(s.stage) + (s.order <= last ? ', finished' : '') + '. Mark as last finished."><div class="dot"></div><div class="nm">' + esc(s.stage) + '</div>' + sub + '</button>';
+    }).join('') + '</div><p class="muted" style="margin:10px 0 0;font-size:13px">Tap the last story mission you finished. Tap the current one again to step back.</p></section>';
+  h += storyHtml(S.game, stages, last);
+  h += choicesHtml(S.game, last);
+
+  h += '<div class="row" style="gap:24px;margin-top:24px;align-items:flex-start">';
+  // Due box
+  h += '<section id="due" class="duebox" style="flex:999 1 520px;min-width:0"><h2 style="font-size:24px;margin-bottom:12px">' +
+    (next ? 'Due before ' + esc(next.stage) : 'All story missions done') + '</h2>';
+  if (!due.length) {
+    h += '<p class="soft" style="margin:0">' + (next ? 'Nothing expires at the next story mission. Go for it.' : 'Nothing left on the clock.') + '</p>';
+  } else {
+    h += '<div style="display:flex;flex-direction:column;gap:8px">' + due.slice(0, 8).map(checkRow).join('') + '</div>';
+    if (due.length > 8) h += '<button class="btn more" data-go="missions" data-status="due">See all ' + due.length + '</button>';
+  }
+  var missed = items.filter(function (it) { return status(it) === 'missed'; }).length;
+  if (missed) h += '<p class="muted" style="margin:14px 0 0;font-size:14px">' + missed + ' item' + (missed > 1 ? 's' : '') + ' can no longer be done this run.</p>';
+  h += '</section>';
+
+  // Aside
+  var openBy = {}, soonBy = {}, soonNames = [];
+  items.forEach(function (it) {
+    var st = status(it);
+    if (st === 'open' || st === 'due') openBy[it.section] = (openBy[it.section] || 0) + 1;
+    if (st === 'locked' && it.openOrd === last + 1) { soonBy[it.section] = (soonBy[it.section] || 0) + 1; if (soonNames.length < 4) soonNames.push(it.name); }
+  });
+  h += '<aside style="flex:1 1 300px;display:flex;flex-direction:column;gap:12px"><div class="card pad"><h2 style="font-size:20px;margin-bottom:8px">Open right now</h2>' +
+    activeSections().map(function (s) { return '<button type="button" class="linkrow" data-go="' + s.key + '" data-status="open"><span>' + sectionLabel(s.key) + '</span><b>' + (openBy[s.key] || 0) + '</b></button>'; }).join('') + '</div>';
+  if (next) {
+    var soonTotal = Object.keys(soonBy).reduce(function (n, k) { return n + soonBy[k]; }, 0);
+    h += '<div class="card pad"><h2 style="font-size:20px;margin-bottom:8px">Opens after ' + esc(next.stage) + '</h2><p class="soft" style="margin:0;font-size:14px">' +
+      (soonTotal ? soonTotal + ' new item' + (soonTotal > 1 ? 's' : '') + (soonNames.length ? ', including ' + esc(soonNames.join(', ')) : '') + '.' : 'Nothing new unlocks at the next step.') + '</p>' +
+      (next.notes ? '<p class="muted" style="margin:10px 0 0;font-size:13px">' + esc(next.notes) + '</p>' : '') + '</div>';
+  }
+  h += '</aside></div></div>' + bottomNav();
+  app.innerHTML = h;
+}
+function checkRow(it) {
+  var sub = it.about || it.what || it.how || it.where || '';
+  return '<label class="check"><input type="checkbox" data-toggle="' + esc(it.id) + '"' + (isDone(it.id) ? ' checked' : '') + '><span><b style="font-weight:600">' + esc(it.name) + '</b>' +
+    (sub ? '<span class="sub">' + esc(sub.length > 140 ? sub.slice(0, 137) + '…' : sub) + '</span>' : '') + '</span></label>';
+}
+
+/* Lists */
+function renderList(section) {
+  setBg(SECTIONS.find(function (s) { return s.key === section; }).img);
+  var all = counted(gameItems()).filter(function (it) { return it.section === section; });
+  var withSt = all.map(function (it) { return { it: it, st: status(it) }; });
+  var counts = { open: 0, due: 0, locked: 0, done: 0, missed: 0, all: withSt.length };
+  withSt.forEach(function (x) { counts[x.st]++; if (x.st === 'due') counts.open++; });
+  var F = S.f;
+  var cats = ['All'].concat(Array.from(new Set(all.map(function (it) { return it.cat; }).filter(Boolean))));
+  if (cats.indexOf(F.cat) < 0) F.cat = 'All';
+  var q = F.q.trim().toLowerCase();
+  var shown = withSt.filter(function (x) {
+    var st = x.st;
+    var okSt = F.status === 'all' || (F.status === 'open' ? (st === 'open' || st === 'due') : st === F.status);
+    if (q) okSt = true;
+    if (!okSt) return false;
+    if (F.cat !== 'All' && x.it.cat !== F.cat) return false;
+    if (q) {
+      var hay = [x.it.id, x.it.name, x.it.about, x.it.where, x.it.how, x.it.what, x.it.notes, x.it.group, x.it.cat, x.it.reward].join(' ').toLowerCase();
+      if (hay.indexOf(q) < 0) return false;
+    }
+    return true;
+  });
+  // group
+  var groups = [], gmap = {};
+  shown.forEach(function (x) {
+    var key, label, ord;
+    if (F.group === 'stage') {
+      ord = x.it.openOrd || 0;
+      key = 's' + ord + (x.it.openDep ? '-' + x.it.openDep.id : '');
+      label = x.it.openDep ? 'After ' + x.it.openDep.name : (ord ? 'After ' + stageName(S.game, ord) : 'Open from the start');
+      if (x.it.opens && x.it.openOrd === null && !x.it.openDep) { key = 'x-' + x.it.opens; label = 'After ' + x.it.opens; ord = 0; }
+    } else {
+      key = 'g' + (x.it.group || 'Other'); label = x.it.group || 'Other'; ord = groups.length;
+    }
+    if (!gmap[key]) { gmap[key] = { label: label, ord: ord, rows: [] }; groups.push(gmap[key]); }
+    gmap[key].rows.push(x);
+  });
+  if (F.group === 'stage') groups.sort(function (a, b) { return a.ord - b.ord; });
+  groups.forEach(function (g) {
+    var rank = { due: 0, open: 1, locked: 2, missed: 3, done: 4 };
+    g.rows.sort(function (a, b) { return rank[a.st] - rank[b.st]; });
+  });
+
+  var title = { open: 'open now', due: 'due soon', locked: 'not open yet', done: 'done', missed: 'missed', all: '' }[F.status];
+  var doneN = withSt.filter(function (x) { return x.st === 'done'; }).length;
+  var h = topbar(true) + '<div class="wrap"><div class="listgrid"><aside class="siderail"><div class="railbox">' +
+    '<div><div class="lbl">Show</div><div class="filters">' +
+    [['open', 'Open now'], ['due', 'Due soon'], ['locked', 'Not open yet'], ['done', 'Done'], ['missed', 'Missed'], ['all', 'Everything']].map(function (p) {
+      if (p[0] === 'missed' && !counts.missed) return '';
+      return '<button type="button" class="filter" data-status="' + p[0] + '" aria-pressed="' + (F.status === p[0]) + '"><span>' + p[1] + '</span><span style="color:' + (p[0] === 'due' && counts.due ? 'var(--red)' : 'var(--muted)') + '">' + counts[p[0]] + '</span></button>';
+    }).join('') + '</div></div>' +
+    (cats.length > 2 ? '<div><div class="lbl">Type</div><div class="chips">' + cats.map(function (c) {
+      return '<button type="button" class="chip" data-cat="' + esc(c) + '" aria-pressed="' + (F.cat === c) + '">' + esc(c) + '</button>';
+    }).join('') + '</div></div>' : '') +
+    '<div><div class="lbl">Group by</div><div class="chips"><button type="button" class="chip" data-group="stage" aria-pressed="' + (F.group === 'stage') + '">When it opens</button><button type="button" class="chip" data-group="group" aria-pressed="' + (F.group === 'group') + '">Location</button></div></div>' +
+    '</div></aside><main style="min-width:0">' +
+    '<label class="search">' + icon('search', 18) + '<span style="position:absolute;left:-9999px">Search</span><input type="search" id="q" value="' + esc(F.q) + '" placeholder="Search names, places, people or IDs"></label>' +
+    '<div class="row" style="justify-content:space-between;align-items:baseline;margin-top:18px"><h1 style="font-size:34px">' + sectionLabel(section) + (q ? ' matching “' + esc(F.q) + '”' : (title ? ' ' + title : '')) + '</h1><span class="soft">' + doneN + ' of ' + all.length + ' done</span></div>';
+  if (!shown.length) {
+    h += '<div class="card empty" style="margin-top:16px">' + (q ? 'Nothing matches that search.' : F.status === 'due' ? 'Nothing is due before the next story mission.' : 'Nothing here right now.') + '</div>';
+  } else {
+    var budget = S.limit;
+    groups.forEach(function (g) {
+      if (budget <= 0) return;
+      var rows = g.rows.slice(0, budget);
+      budget -= rows.length;
+      h += '<h2 class="grouphead">' + esc(g.label) + '</h2><div class="group">' + rows.map(function (x) { return itemRow(x.it, x.st); }).join('') + '</div>';
+    });
+    if (shown.length > S.limit) h += '<button type="button" class="btn more" id="more">Show more (' + (shown.length - S.limit) + ' left)</button>';
+  }
+  h += '</main></div></div>' + bottomNav();
+  app.innerHTML = h;
+  var qi = document.getElementById('q');
+  var t;
+  qi.oninput = function () {
+    clearTimeout(t);
+    t = setTimeout(function () {
+      S.f.q = qi.value; S.limit = 150;
+      var pos = qi.selectionStart;
+      render();
+      var n = document.getElementById('q'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {}
+    }, 250);
+  };
+  var more = document.getElementById('more');
+  if (more) more.onclick = function () { S.limit += 150; render(); };
+}
+function itemRow(it, st) {
+  var b = [];
+  if (st === 'missed') b.push('<span class="pill gone">Missed</span>');
+  else if (st === 'locked') b.push('<span class="pill">Opens after ' + esc(it.openDep ? it.openDep.name : (stageName(S.game, it.openOrd) || it.opens)) + '</span>');
+  else if (st !== 'done' && it.due) {
+    if (it.dueOrd !== null) b.push('<span class="pill ' + (st === 'due' ? 'red' : '') + '">Before ' + esc(stageName(S.game, it.dueOrd)) + '</span>');
+    else b.push('<span class="pill amber">' + esc(it.due.length > 28 ? it.due.slice(0, 26) + '…' : it.due) + '</span>');
+  }
+  if (it.war && it.war !== '0') b.push('<span class="pill mint">+' + esc(it.war) + '</span>');
+  var meta = it.about ? (it.about.length > 120 ? it.about.slice(0, 117) + '…' : it.about) : (it.where || it.cat);
+  var open = !!S.open[it.id];
+  var h = '<div class="item ' + st + '"><div class="ihead"><input type="checkbox" data-toggle="' + esc(it.id) + '"' + (st === 'done' ? ' checked' : '') + ' aria-label="' + esc(it.name) + '">' +
+    '<button type="button" class="open" data-expand="' + esc(it.id) + '" aria-expanded="' + open + '"><span class="nm">' + esc(it.name) + '</span>' + (meta ? '<span class="meta">' + esc(meta) + '</span>' : '') + '</button>' +
+    '<div class="badges">' + b.join('') + '</div></div>';
+  if (open) {
+    var f = function (k, v, full) { return v ? '<div' + (full ? ' class="full"' : '') + '><div class="k">' + k + '</div>' + esc(v) + '</div>' : ''; };
+    var links = (it.linked || '').split(/[,;\s]+/).filter(function (x) { return /^ME\d-/.test(x); });
+    h += '<div class="detail">' + (it.about && it.about.length > 120 ? f('What it is', it.about, true) : '') + f('Get it', it.how) + f('Where', it.where) + f('Do it', it.what) + f('Reward', it.reward) +
+      f('War assets', it.war && it.war !== '0' ? it.war : '') + f('Available when', it.avail) + f('Can finish after', it.canFinish) +
+      f('Due before', it.due) + f('Notes', it.notes, true);
+    if (links.length) {
+      h += '<div class="full"><div class="k">Linked</div>' + links.map(function (id) {
+        var li = S.data[S.game].byId[id];
+        return '<button type="button" class="btn" style="min-height:40px;margin:4px 6px 0 0" data-link="' + esc(id) + '">' + esc(li ? li.name : id) + '</button>';
+      }).join('') + '</div>';
+    }
+    var note = S.progress[it.id] ? S.progress[it.id].note : '';
+    // The "My note" box shows on missions only (see NOTE_SECTIONS). A note saved earlier still shows so it isn't lost.
+    if (NOTE_SECTIONS.indexOf(it.section) !== -1 || note) {
+      h += '<label class="full"><span class="k">My note for this run</span><textarea data-note="' + esc(it.id) + '" placeholder="Add a note">' + esc(note) + '</textarea></label>';
+    }
+    if (it.checked) h += '<div class="full" style="font-size:13px"><span class="pill' + (it.checked === 'Unsure' ? ' amber' : it.checked === 'Not checked' ? '' : ' mint') + '">' + esc(it.checked) + '</span> <span class="muted">' + esc(it.checkNote.replace(/ Source: \S+$/, '')) + '</span></div>';
+    h += '<div class="full muted" style="font-size:12px">' + esc(it.id) + (it.source ? ' · Source: ' + esc(it.source) : '') + '</div></div>';
+  }
+  return h + '</div>';
+}
+
+/* ---------- Events (one delegated handler) ---------- */
+app.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-go],[data-run],[data-game],[data-stage],[data-ending],[data-choice],[data-imp],[data-status],[data-cat],[data-group],[data-expand],[data-link]');
+  if (!el || !app.contains(el)) return;
+  if (el.hasAttribute('data-run')) return openRun(el.getAttribute('data-run'));
+  if (el.hasAttribute('data-game')) { switchGame(el.getAttribute('data-game')); return; }
+  if (el.hasAttribute('data-imp')) { var ia = el.getAttribute('data-imp'); return ia === 'pick' ? impPick(el.getAttribute('data-opt')) : impNav(ia, el.getAttribute('data-i')); }
+  if (el.hasAttribute('data-choice')) return pickChoice(el.getAttribute('data-choice'), el.getAttribute('data-opt'));
+  if (el.hasAttribute('data-ending')) return setEnding(el.getAttribute('data-ending'));
+  if (el.hasAttribute('data-stage')) return setStage(Math.max(0, Number(el.getAttribute('data-stage'))));
+  if (el.hasAttribute('data-go')) {
+    var v = el.getAttribute('data-go');
+    if (v === 'home') {
+      call('getRunsSummary').then(function (r) { S.runs = r; if (S.view === 'home') renderHome(); }).catch(function () {});
+    }
+    return go(v, el.hasAttribute('data-status') ? { status: el.getAttribute('data-status'), q: '' } : {});
+  }
+  if (el.hasAttribute('data-status')) { S.f.status = el.getAttribute('data-status'); S.f.q = ''; S.limit = 150; return render(); }
+  if (el.hasAttribute('data-cat')) { S.f.cat = el.getAttribute('data-cat'); S.limit = 150; return render(); }
+  if (el.hasAttribute('data-group')) { S.f.group = el.getAttribute('data-group'); return render(); }
+  if (el.hasAttribute('data-expand')) { var id = el.getAttribute('data-expand'); S.open[id] = !S.open[id]; return render(); }
+  if (el.hasAttribute('data-link')) {
+    var lid = el.getAttribute('data-link');
+    var li = S.data[S.game].byId[lid];
+    if (li) { S.open[lid] = true; S.f.cat = 'All'; go(li.section, { q: lid, status: 'all' }); }
+  }
+});
+app.addEventListener('change', function (e) {
+  var t = e.target;
+  if (t.hasAttribute('data-toggle')) toggle(t.getAttribute('data-toggle'), t.checked);
+  else if (t.hasAttribute('data-note')) saveNote(t.getAttribute('data-note'), t.value);
+  else if (t.hasAttribute('data-gamesel')) switchGame(t.value);
+  else if (t.hasAttribute('data-field')) saveField(t.getAttribute('data-field'), t.value.trim());
+  else if (t.hasAttribute('data-portrait')) uploadPortrait(t.files && t.files[0]);
+});
+
+/* ---------- Start ---------- */
+call('getBootstrap').then(function (b) {
+  S.stages = b.stages; S.choices = b.choices || []; S.runs = b.runs; S.imageIds = b.images || {};
+  renderHome();
+  ['home', 'missions'].forEach(getImage);
+}).catch(function (e) {
+  app.innerHTML = '<div class="wrap"><div class="card pad"><h1 style="font-size:28px">Could not load</h1><p class="soft">' + esc(e && e.message ? e.message : e) + '</p></div></div>';
+});
+})();
+</script>

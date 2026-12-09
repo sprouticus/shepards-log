@@ -1,0 +1,42 @@
+Shepard's Log: Mass Effect Legendary Edition completionist data,
+"This spreadsheet is the database for the Shepard's Log app. The data tabs below are shared by every playthrough. Your progress lives in the Runs tab and one ""Run"" tab per playthrough, so keep the data tabs free of checkmarks.",
+,
+Tabs,
+Stages,"The story steps for each game in order. ""Opens after"" and ""Due before"" use these stage names. ""On timeline"" marks the steps the app shows on its timeline."
+"ME1, ME2, ME3","One row per thing to do or collect: missions, scan targets, gear, upgrades, collectibles and cabin items."
+Choices,"Big story decisions the app asks you to record. Options are separated by "" | "". Pick is One or Many. A choice appears once its ""Shows after"" stage or its Mission ID is done."
+Settings,Background images. Paste an image link or a Google Drive file ID to use your own pictures. Blank uses the default.
+"Runs, Run tabs, Portraits","Created by the app. Your playthroughs, checkmarks, choices and character portraits."
+,
+"Columns (ME1, ME2, ME3)",
+ID,"Permanent ID. Progress is tracked by ID, so never change or reuse one. New rows get the next number."
+Type,"Main mission, Side mission, N7 mission, DLC mission, Recruitment, Loyalty mission, Assignment, Squad mission, Scan target, Planet scan, Gear, Research upgrade, Intel, Upgrade, License, Collectible or Item."
+Category / Group,"How the app groups rows, for example Citadel errand > After Palaven, or Assault Rifle Mods > Piercing Mod."
+Name,The name as it appears in the game's journal or store.
+About,A one- or two-sentence description.
+Opens after,"The stage after which it becomes available. Blank means available from the start, or not confirmed."
+Can finish after,Some missions can be picked up early but not finished until this stage.
+Due before,The stage it must be finished before. Blank means no known deadline.
+Available when,Extra unlock conditions in plain words.
+How to get it,"Who gives it, where, or how the item is found or bought."
+Where,Location in the galaxy (Cluster > System > Planet) or on the Citadel.
+What to do,Short instructions for finishing it.
+Reward,"What you get. Planet scans list resources as Ez (element zero), Ir (iridium), Pt (platinum) and Pd (palladium), approximate."
+War assets,"ME3 war asset value, where known."
+Notes,Anything else worth knowing.
+Linked ID,Rows that belong together. Checking off a mission also checks off the scan target it links to.
+Source,"The sources this row was checked against. ""Claude research"" means it was researched and written for this project with help from Claude, an AI assistant, using the sources in Credits below."
+,
+How the app counts,
+Overall %,Missions and scanning (collectibles in ME1) only. Gear and Items have their own % and don't count toward overall.
+Items,"Rows with Type ""Item"": model ships, fish, pets and other cabin collectibles."
+,
+Good to know,
+ME2 research upgrades,"Find or buy the upgrade, then research it at the Normandy tech lab. Upgrades with the same name come from different places and stack."
+Conflicting sources,"Where sources disagree, the Mass Effect Wiki is used. If the wiki doesn't cover it, the earlier deadline is used."
+ME3 values,War asset values come from the original release and may differ slightly in Legendary Edition.
+,
+Credits,
+CogWolf checklist,"The original mission, gear, upgrade and ME2 planet list comes from u/CogWolf's MELE Checklist v1.0 (July 2023), which builds on u/_Teryx_'s Galactic Checklists and the Mass Effect Wiki. The ME1, ME2 and ME3 text has since been rewritten and checked against the Mass Effect Wiki, Fextralife, Gamepressure, GamerGuides and RPG Site (December 2026). ME2 planet resources and unlock conditions were checked against the Mass Effect Wiki planet pages."
+Claude research,"ME3 scan targets and deadlines; ME1 and ME2 descriptions, deadlines and collectible locations; cabin items and story choices. From NightSolo's MELE3 Optional Missions, Gamepressure, GamerGuides, the Mass Effect Wiki, RPG Site and SegmentNext, gathered December 2026."
+Fan project,Not affiliated with BioWare or Electronic Arts. Mass Effect is a trademark of EA International (Studio and Publishing) Ltd.

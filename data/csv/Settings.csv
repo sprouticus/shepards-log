@@ -1,0 +1,8 @@
+Key,Image (URL or Google Drive file ID),Where it shows,Help
+image.home,,Home screen,"Leave blank to use the default picture. Paste an image link (https://...) or the ID of a Google Drive image shared as ""Anyone with the link""."
+image.me1,,Mass Effect dashboard,
+image.me2,,Mass Effect 2 dashboard,
+image.me3,,Mass Effect 3 dashboard,
+image.missions,,Missions list,
+image.scan,,Scanning / Collectibles list,
+image.gear,,Gear and Items lists,
