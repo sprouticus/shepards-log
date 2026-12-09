@@ -1,10 +1,10 @@
 name: Deploy to Apps Script
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'apps-script/**'
-      - '.clasp.json'
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -17,5 +17,8 @@ jobs:
       - run: echo "$CLASPRC" > ~/.clasprc.json
         env:
           CLASPRC: ${{ secrets.CLASPRC_JSON }}
+      - run: echo "{\"scriptId\":\"$SCRIPT_ID\",\"rootDir\":\"apps-script\"}" > .clasp.json
+        env:
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
       - run: clasp push -f
       - run: clasp deploy -i AKfycbwrqZiYL6NJIrceFZyILDM4OHb4p3rCDhzNAiopcqjQ0-UPTGxWcNHUJAtIhpc81J1WTQ -d "${{ github.sha }}"
