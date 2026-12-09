@@ -21,4 +21,6 @@ jobs:
         env:
           SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
       - run: clasp push -f
-      - run: clasp deploy -i AKfycbwrqZiYL6NJIrceFZyILDM4OHb4p3rCDhzNAiopcqjQ0-UPTGxWcNHUJAtIhpc81J1WTQ -d "${{ github.sha }}"
+      - run: clasp deploy -i "$DEPLOYMENT_ID" -d "${{ github.sha }}"
+        env:
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}

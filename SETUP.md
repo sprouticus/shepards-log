@@ -99,4 +99,44 @@ Your checkmarks are safe. They live in your Run tabs and are matched by ID.
 
 ## For developers
 
-You can also use [clasp](https://github.com/google/clasp) to push the `apps-script/` folder to your sheet's script project. Run `clasp clone <scriptId> --rootDir apps-script` once, then `clasp push` after each change. Don't commit your `.clasp.json`, since it names your personal script.
+You can use [clasp](https://github.com/google/clasp) to push the `apps-script/` folder to your sheet's script project. Run `clasp clone <scriptId> --rootDir apps-script` once, then `clasp push` after each change. Don't commit your `.clasp.json`, since it names your personal script. It's already in `.gitignore`.
+
+### Auto-deploy from GitHub
+
+If you keep your own copy of this repository on GitHub, it can update your app every time you push. The workflow in `.github/workflows/deploy.yml` runs whenever a push to `main` changes something in `apps-script/`. It sends the code to your script and updates your existing web app deployment, so your link stays the same.
+
+You need to do Parts 1 to 3 first, so you have a sheet, a script and a web app.
+
+**1. Turn on the Apps Script API.** Go to [script.google.com/home/usersettings](https://script.google.com/home/usersettings) and switch **Google Apps Script API** to **On**.
+
+**2. Log in with clasp on your computer.**
+
+```
+npm install -g @google/clasp
+clasp login
+```
+
+A browser tab opens. Sign in with the Google account that owns your spreadsheet and click **Allow**. If it opens the wrong browser or account, copy the link from the terminal and paste it into the right browser instead.
+
+**3. Find your three values.**
+
+- **Your login:** on a Mac, run `cat ~/.clasprc.json | pbcopy` to copy it. On Windows, open `.clasprc.json` in your user folder and copy everything in it.
+- **Script ID:** in Apps Script, click the gear icon (**Project Settings**). Under **IDs**, copy the **Script ID**.
+- **Deployment ID:** in Apps Script, click **Deploy**, then **Manage deployments**. Click your web app and copy the **Deployment ID** (it starts with `AKfy`).
+
+**4. Add them to GitHub as secrets.** In your repository on GitHub, click **Settings**, then **Secrets and variables**, then **Actions**. Click **New repository secret** three times:
+
+| Name | Value |
+|---|---|
+| `CLASPRC_JSON` | your login |
+| `SCRIPT_ID` | your Script ID |
+| `DEPLOYMENT_ID` | your Deployment ID |
+
+**5. Turn on Actions.** If you forked the repository, open the **Actions** tab and click the button to enable workflows. GitHub turns them off on forks.
+
+**6. Test it.** In the **Actions** tab, click **Deploy to Apps Script** on the left, then **Run workflow**. Wait for a green check.
+
+From then on, push changes to `apps-script/` and your app updates in about a minute. Two things to know:
+
+- **Edit in the repository, not in the Apps Script editor.** Each deploy replaces the online code with what's in `apps-script/`, so edits made only in the browser get overwritten.
+- **If a run fails with "invalid_grant" or "unauthorized",** your Google login expired or was revoked. Run `clasp login` again and replace the `CLASPRC_JSON` secret with the new contents.
