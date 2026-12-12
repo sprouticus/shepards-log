@@ -1004,6 +1004,15 @@ function checkRow(it) {
 }
 
 /* Lists */
+// Mission kinds, worked out from Type and Category. Errands are talk, fetch, turn-in and
+// scan-and-report jobs; Side is everything else that isn't the main story.
+var KIND_LABELS = { main: 'Main', side: 'Side missions', errand: 'Errands' };
+var ERRAND_CATS = { 'Citadel errand': 1, 'Crew & squad': 1, 'Scan quest': 1, 'By location': 1 };
+function missionKind(it) {
+  if (it.type === 'Main mission') return 'main';
+  if (it.type === 'Collectible' || ERRAND_CATS[it.cat] || (it.type === 'Assignment' && it.cat === 'Assignment')) return 'errand';
+  return 'side';
+}
 function renderList(section) {
   setBg(SECTIONS.find(function (s) { return s.key === section; }).img);
   var all = collapseTiers(counted(gameItems()).filter(function (it) { return it.section === section; }));
@@ -1048,9 +1057,14 @@ function renderList(section) {
     gmap[key].rows.push(x);
   });
   if (grp === 'stage') groups.sort(function (a, b) { return a.ord - b.ord; });
+  // Missions split each timing group into Main, Side and Errands (see missionKind).
+  var byKind = section === 'missions';
+  var kindRank = { main: 0, side: 1, errand: 2 };
   groups.forEach(function (g) {
     var rank = { due: 0, open: 1, locked: 2, missed: 3, done: 4 };
-    g.rows.sort(function (a, b) { return rank[a.st] - rank[b.st]; });
+    g.rows.sort(function (a, b) {
+      return (byKind ? kindRank[missionKind(a.it)] - kindRank[missionKind(b.it)] : 0) || rank[a.st] - rank[b.st];
+    });
   });
 
   var title = { open: 'open now', due: 'due soon', locked: 'not open yet', done: 'done', missed: 'missed', all: '' }[F.status];
@@ -1080,7 +1094,14 @@ function renderList(section) {
       if (budget <= 0) return;
       var rows = g.rows.slice(0, budget);
       budget -= rows.length;
-      h += '<h2 class="grouphead">' + esc(g.label) + '</h2><div class="group">' + rows.map(function (x) { return itemRow(x.it, x.st); }).join('') + '</div>';
+      h += '<h2 class="grouphead">' + esc(g.label) + '</h2>';
+      if (!byKind) { h += '<div class="group">' + rows.map(function (x) { return itemRow(x.it, x.st); }).join('') + '</div>'; return; }
+      ['main', 'side', 'errand'].forEach(function (k) {
+        var part = rows.filter(function (x) { return missionKind(x.it) === k; });
+        if (!part.length) return;
+        h += '<h3 class="kindhead">' + KIND_LABELS[k] + '</h3><div class="group' + (k === 'main' ? ' maingroup' : '') + '">' +
+          part.map(function (x) { return itemRow(x.it, x.st); }).join('') + '</div>';
+      });
     });
     if (shown.length > S.limit) h += '<button type="button" class="btn more" id="more">Show more (' + (shown.length - S.limit) + ' left)</button>';
   }
