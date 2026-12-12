@@ -246,6 +246,17 @@ function buildGame(game, payload) {
   });
   var byId = {}, byName = {};
   items.forEach(function (it) { byId[it.id] = it; if (!byName[norm(it.name)]) byName[norm(it.name)] = it; });
+  // Scans you have to turn in get two checkboxes (Scanned, Turned in): ME3 scan targets
+  // linked to a side mission, or with a matching Intel row (turned in at Liara's terminal).
+  var intel = {};
+  items.forEach(function (it) { if (/^intel$/i.test(it.type)) intel[norm(it.name)] = true; });
+  items.forEach(function (it) {
+    if (!/scan target/i.test(it.type)) return;
+    var quest = (it.linked || '').split(/[,;\s]+/).map(function (l) { return byId[l]; })
+      .filter(function (l) { return l && l.section === 'missions'; })[0];
+    if (quest) it.turnIn = 'Turn it in to finish ' + quest.name + '.';
+    else if (intel[norm(it.name)]) it.turnIn = "Turn it in at Liara's terminal.";
+  });
   var stageMap = {};
   (S.stages[game] || []).forEach(function (st) {
     stageMap[norm(st.stage)] = st.order;
@@ -266,6 +277,16 @@ function stageName(game, order) {
 }
 function lastStage() { return S.run ? (S.run.stages[S.game] || 0) : 0; }
 function isDone(id) { return !!(S.progress[id] && S.progress[id].done); }
+function isTwoStep(it) { return !!(it && it.turnIn); }
+// Older runs only saved Done, so a done item with no steps saved counts as both checked.
+function stepsOf(id) {
+  var p = S.progress[id] || {};
+  if (p.scanned === undefined && p.turnedIn === undefined) return { scanned: !!p.done, turnedIn: !!p.done };
+  return { scanned: !!p.scanned, turnedIn: !!p.turnedIn };
+}
+function putSteps(id, scanned, turnedIn) {
+  S.progress[id] = Object.assign({}, S.progress[id] || { note: '' }, { scanned: scanned, turnedIn: turnedIn, done: scanned && turnedIn });
+}
 
 function notForMe(it) {
   if (S.game !== 'ME1' || !S.run || !S.run.background) return false;
@@ -309,14 +330,21 @@ function toggle(id, done, quiet) {
     call('setStage', S.run.id, S.game, it.stageSet).catch(fail);
   }
   // Finishing a mission also checks off the scan target it links to (one way only).
-  var auto = [];
+  // For a two-step scan that means both Scanned and Turned in.
+  var auto = [], autoPrev = {};
   if (done && it && it.section === 'missions') {
     (it.linked || '').split(/[,;\s]+/).forEach(function (lid) {
       var l = S.data[S.game].byId[lid];
       if (l && l.section === 'scan' && !isDone(lid)) {
         auto.push(lid);
-        S.progress[lid] = Object.assign({}, S.progress[lid] || { note: '' }, { done: true });
-        call('setDone', S.run.id, lid, true).catch(fail);
+        if (isTwoStep(l)) {
+          autoPrev[lid] = stepsOf(lid);
+          putSteps(lid, true, true);
+          call('setSteps', S.run.id, lid, true, true).catch(fail);
+        } else {
+          S.progress[lid] = Object.assign({}, S.progress[lid] || { note: '' }, { done: true });
+          call('setDone', S.run.id, lid, true).catch(fail);
+        }
       }
     });
   }
@@ -328,8 +356,13 @@ function toggle(id, done, quiet) {
     var msg = (done ? 'Done: ' : 'Not done: ') + it.name + (auto.length ? ' (and its scan)' : '');
     toast(msg, 'Undo', function () {
       auto.forEach(function (lid) {
-        S.progress[lid].done = false;
-        call('setDone', S.run.id, lid, false).catch(fail);
+        if (autoPrev[lid]) {
+          putSteps(lid, autoPrev[lid].scanned, autoPrev[lid].turnedIn);
+          call('setSteps', S.run.id, lid, autoPrev[lid].scanned, autoPrev[lid].turnedIn).catch(fail);
+        } else {
+          S.progress[lid].done = false;
+          call('setDone', S.run.id, lid, false).catch(fail);
+        }
       });
       if (S.run.stages[S.game] !== stageBefore) {
         S.run.stages[S.game] = stageBefore;
@@ -338,6 +371,34 @@ function toggle(id, done, quiet) {
       toggle(id, prev, true);
     });
   }
+}
+// Checks or unchecks one step (scanned or turnedIn) of a two-step scan.
+function toggleStep(id, step, value, quiet) {
+  var it = S.data[S.game] && S.data[S.game].byId[id];
+  var before = stepsOf(id);
+  var next = { scanned: before.scanned, turnedIn: before.turnedIn };
+  next[step] = !!value;
+  putSteps(id, next.scanned, next.turnedIn);
+  render();
+  call('setSteps', S.run.id, id, next.scanned, next.turnedIn).catch(function (e) {
+    putSteps(id, before.scanned, before.turnedIn); render(); fail(e);
+  });
+  if (!quiet && it) {
+    var label = step === 'scanned' ? 'Scanned' : 'Turned in';
+    var msg = next.scanned && next.turnedIn ? 'Done: ' + it.name : (value ? label : 'Not ' + label.toLowerCase()) + ': ' + it.name;
+    toast(msg, 'Undo', function () { toggleStep(id, step, !value, true); });
+  }
+}
+// Shows 0/2, 1/2 or a check where a normal item has its checkbox.
+function stepBadge(it) {
+  var s = stepsOf(it.id), n = (s.scanned ? 1 : 0) + (s.turnedIn ? 1 : 0);
+  return '<span class="stepbadge' + (n === 2 ? ' full' : n ? ' half' : '') + '" aria-hidden="true">' + (n === 2 ? '✓' : n + '/2') + '</span>';
+}
+function stepBoxes(it) {
+  var s = stepsOf(it.id), id = esc(it.id);
+  return '<div class="steps">' +
+    '<label class="step"><input type="checkbox" data-step="scanned" data-id="' + id + '"' + (s.scanned ? ' checked' : '') + '><span>Scanned</span></label>' +
+    '<label class="step"><input type="checkbox" data-step="turnedIn" data-id="' + id + '"' + (s.turnedIn ? ' checked' : '') + '><span>Turned in</span></label></div>';
 }
 function setStage(order) {
   var before = lastStage();
@@ -894,6 +955,10 @@ function renderDash() {
 }
 function checkRow(it) {
   var sub = it.about || it.what || it.how || it.where || '';
+  if (isTwoStep(it)) {
+    return '<div class="check">' + stepBadge(it) + '<span><b style="font-weight:600">' + esc(it.name) + '</b>' +
+      (sub ? '<span class="sub">' + esc(sub.length > 140 ? sub.slice(0, 137) + '…' : sub) + '</span>' : '') + stepBoxes(it) + '</span></div>';
+  }
   return '<label class="check"><input type="checkbox" data-toggle="' + esc(it.id) + '"' + (isDone(it.id) ? ' checked' : '') + '><span><b style="font-weight:600">' + esc(it.name) + '</b>' +
     (sub ? '<span class="sub">' + esc(sub.length > 140 ? sub.slice(0, 137) + '…' : sub) + '</span>' : '') + '</span></label>';
 }
@@ -944,19 +1009,23 @@ function renderList(section) {
 
   var title = { open: 'open now', due: 'due soon', locked: 'not open yet', done: 'done', missed: 'missed', all: '' }[F.status];
   var doneN = withSt.filter(function (x) { return x.st === 'done'; }).length;
-  var h = topbar(true) + '<div class="wrap"><div class="listgrid"><aside class="siderail"><div class="railbox">' +
-    '<div><div class="lbl">Show</div><div class="filters">' +
+  var catCount = {};
+  all.forEach(function (it) { if (it.cat) catCount[it.cat] = (catCount[it.cat] || 0) + 1; });
+  // Filters sit in a toolbar above the list, so the list gets the full width and scrolls normally.
+  var h = topbar(true) + '<div class="wrap"><main class="listmain">' +
+    '<div class="toolbar">' +
+    '<label class="search">' + icon('search', 18) + '<span class="sr">Search</span><input type="search" id="q" value="' + esc(F.q) + '" placeholder="Search names, places, people or IDs"></label>' +
+    (cats.length > 2 ? '<label class="selbox"><span class="sr">Type</span><select data-catsel>' + cats.map(function (c) {
+      return '<option value="' + esc(c) + '"' + (F.cat === c ? ' selected' : '') + '>' + (c === 'All' ? 'All types' : esc(c) + ' (' + catCount[c] + ')') + '</option>';
+    }).join('') + '</select></label>' : '') +
+    '<div class="groupseg" role="group" aria-label="Group by"><button type="button" data-group="stage" aria-pressed="' + (F.group === 'stage') + '">By when it opens</button><button type="button" data-group="group" aria-pressed="' + (F.group === 'group') + '">By location</button></div>' +
+    '</div>' +
+    '<div class="statusbar" role="group" aria-label="Show">' +
     [['open', 'Open now'], ['due', 'Due soon'], ['locked', 'Not open yet'], ['done', 'Done'], ['missed', 'Missed'], ['all', 'Everything']].map(function (p) {
       if (p[0] === 'missed' && !counts.missed) return '';
-      return '<button type="button" class="filter" data-status="' + p[0] + '" aria-pressed="' + (F.status === p[0]) + '"><span>' + p[1] + '</span><span style="color:' + (p[0] === 'due' && counts.due ? 'var(--red)' : 'var(--muted)') + '">' + counts[p[0]] + '</span></button>';
-    }).join('') + '</div></div>' +
-    (cats.length > 2 ? '<div><div class="lbl">Type</div><div class="chips">' + cats.map(function (c) {
-      return '<button type="button" class="chip" data-cat="' + esc(c) + '" aria-pressed="' + (F.cat === c) + '">' + esc(c) + '</button>';
-    }).join('') + '</div></div>' : '') +
-    '<div><div class="lbl">Group by</div><div class="chips"><button type="button" class="chip" data-group="stage" aria-pressed="' + (F.group === 'stage') + '">When it opens</button><button type="button" class="chip" data-group="group" aria-pressed="' + (F.group === 'group') + '">Location</button></div></div>' +
-    '</div></aside><main style="min-width:0">' +
-    '<label class="search">' + icon('search', 18) + '<span style="position:absolute;left:-9999px">Search</span><input type="search" id="q" value="' + esc(F.q) + '" placeholder="Search names, places, people or IDs"></label>' +
-    '<div class="row" style="justify-content:space-between;align-items:baseline;margin-top:18px"><h1 style="font-size:34px">' + sectionLabel(section) + (q ? ' matching “' + esc(F.q) + '”' : (title ? ' ' + title : '')) + '</h1><span class="soft">' + doneN + ' of ' + all.length + ' done</span></div>';
+      return '<button type="button" class="filter" data-status="' + p[0] + '" aria-pressed="' + (F.status === p[0]) + '"><span>' + p[1] + '</span><b' + (p[0] === 'due' && counts.due ? ' class="hot"' : '') + '>' + counts[p[0]] + '</b></button>';
+    }).join('') + '</div>' +
+    '<div class="row" style="justify-content:space-between;align-items:baseline;margin-top:22px"><h1 style="font-size:34px">' + sectionLabel(section) + (q ? ' matching “' + esc(F.q) + '”' : (title ? ' ' + title : '')) + '</h1><span class="soft">' + doneN + ' of ' + all.length + ' done</span></div>';
   if (!shown.length) {
     h += '<div class="card empty" style="margin-top:16px">' + (q ? 'Nothing matches that search.' : F.status === 'due' ? 'Nothing is due before the next story mission.' : 'Nothing here right now.') + '</div>';
   } else {
@@ -969,7 +1038,7 @@ function renderList(section) {
     });
     if (shown.length > S.limit) h += '<button type="button" class="btn more" id="more">Show more (' + (shown.length - S.limit) + ' left)</button>';
   }
-  h += '</main></div></div>' + bottomNav();
+  h += '</main></div>' + bottomNav();
   app.innerHTML = h;
   var qi = document.getElementById('q');
   var t;
@@ -993,16 +1062,21 @@ function itemRow(it, st) {
     if (it.dueOrd !== null) b.push('<span class="pill ' + (st === 'due' ? 'red' : '') + '">Before ' + esc(stageName(S.game, it.dueOrd)) + '</span>');
     else b.push('<span class="pill amber">' + esc(it.due.length > 28 ? it.due.slice(0, 26) + '…' : it.due) + '</span>');
   }
+  if (isTwoStep(it) && st !== 'done' && stepsOf(it.id).scanned) b.push('<span class="pill amber">Needs turn-in</span>');
   if (it.war && it.war !== '0') b.push('<span class="pill mint">+' + esc(it.war) + '</span>');
   var meta = it.about ? (it.about.length > 120 ? it.about.slice(0, 117) + '…' : it.about) : (it.where || it.cat);
   var open = !!S.open[it.id];
-  var h = '<div class="item ' + st + '"><div class="ihead"><input type="checkbox" data-toggle="' + esc(it.id) + '"' + (st === 'done' ? ' checked' : '') + ' aria-label="' + esc(it.name) + '">' +
-    '<button type="button" class="open" data-expand="' + esc(it.id) + '" aria-expanded="' + open + '"><span class="nm">' + esc(it.name) + '</span>' + (meta ? '<span class="meta">' + esc(meta) + '</span>' : '') + '</button>' +
+  var two = isTwoStep(it);
+  var box = two ? stepBadge(it)
+    : '<input type="checkbox" data-toggle="' + esc(it.id) + '"' + (st === 'done' ? ' checked' : '') + ' aria-label="' + esc(it.name) + '">';
+  var opener = '<button type="button" class="open" data-expand="' + esc(it.id) + '" aria-expanded="' + open + '"><span class="nm">' + esc(it.name) + '</span>' + (meta ? '<span class="meta">' + esc(meta) + '</span>' : '') + '</button>';
+  var h = '<div class="item ' + st + '"><div class="ihead">' + box +
+    (two ? '<div class="icol">' + opener + stepBoxes(it) + '</div>' : opener) +
     '<div class="badges">' + b.join('') + '</div></div>';
   if (open) {
     var f = function (k, v, full) { return v ? '<div' + (full ? ' class="full"' : '') + '><div class="k">' + k + '</div>' + esc(v) + '</div>' : ''; };
     var links = (it.linked || '').split(/[,;\s]+/).filter(function (x) { return /^ME\d-/.test(x); });
-    h += '<div class="detail">' + (it.about && it.about.length > 120 ? f('What it is', it.about, true) : '') + f('Get it', it.how) + f('Where', it.where) + f('Do it', it.what) + f('Reward', it.reward) +
+    h += '<div class="detail">' + (it.about && it.about.length > 120 ? f('What it is', it.about, true) : '') + f('Get it', it.how) + f('Where', it.where) + f('Do it', it.what) + f('Turn in', it.turnIn) + f('Reward', it.reward) +
       f('War assets', it.war && it.war !== '0' ? it.war : '') + f('Available when', it.avail) + f('Can finish after', it.canFinish) +
       f('Due before', it.due) + f('Notes', it.notes, true);
     if (links.length) {
@@ -1052,8 +1126,10 @@ app.addEventListener('click', function (e) {
 app.addEventListener('change', function (e) {
   var t = e.target;
   if (t.hasAttribute('data-toggle')) toggle(t.getAttribute('data-toggle'), t.checked);
+  else if (t.hasAttribute('data-step')) toggleStep(t.getAttribute('data-id'), t.getAttribute('data-step'), t.checked);
   else if (t.hasAttribute('data-note')) saveNote(t.getAttribute('data-note'), t.value);
   else if (t.hasAttribute('data-gamesel')) switchGame(t.value);
+  else if (t.hasAttribute('data-catsel')) { S.f.cat = t.value; S.limit = 150; render(); }
   else if (t.hasAttribute('data-field')) saveField(t.getAttribute('data-field'), t.value.trim());
   else if (t.hasAttribute('data-portrait')) uploadPortrait(t.files && t.files[0]);
 });

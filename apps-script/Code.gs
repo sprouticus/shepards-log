@@ -40,7 +40,7 @@ const CONFIG = {
 const RUN_HEADERS = ['Run ID', 'Shepard', 'Class', 'Background', 'Games', 'Started',
   'Progress tab', 'Stage ME1', 'Stage ME2', 'Stage ME3', 'Current game',
   'Ending ME1', 'Ending ME2', 'Ending ME3', 'Gender', 'Psych profile', 'Face code', 'Notes'];
-const PROGRESS_HEADERS = ['ID', 'Done', 'Done at', 'Note'];
+const PROGRESS_HEADERS = ['ID', 'Done', 'Done at', 'Note', 'Scanned', 'Turned in'];
 
 /* ---------- Entry points ---------- */
 
@@ -269,8 +269,17 @@ function getProgress(runId) {
   const sh = progressSheet_(run);
   const out = {};
   if (sh.getLastRow() > 1) {
-    sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues().forEach(r => {
-      if (r[0]) out[r[0]] = { done: r[1] === true, note: String(r[3] || '') };
+    const nCol = Math.min(6, sh.getMaxColumns());
+    sh.getRange(2, 1, sh.getLastRow() - 1, nCol).getValues().forEach(r => {
+      if (!r[0]) return;
+      const p = { done: r[1] === true, note: String(r[3] || '') };
+      // Two-step scans (scan, then turn in) also save each step in Scanned and Turned in.
+      const sc = r[4], ti = r[5];
+      if ((sc !== '' && sc !== undefined) || (ti !== '' && ti !== undefined)) {
+        p.scanned = sc === true;
+        p.turnedIn = ti === true;
+      }
+      out[r[0]] = p;
     });
   }
   return out;
@@ -307,6 +316,36 @@ function setDone(runId, itemId, done) {
     }
     return true;
   });
+}
+
+/**
+ * For scans you have to turn in (ME3 scan targets tied to a side mission or to
+ * intel for Liara). Saves both steps; the item only counts as Done when both are checked.
+ */
+function setSteps(runId, itemId, scanned, turnedIn) {
+  return withLock_(() => {
+    const sh = progressSheet_(findRun_(runId));
+    stepColumns_(sh);
+    const done = !!scanned && !!turnedIn;
+    const hit = sh.getRange('A:A').createTextFinder(itemId).matchEntireCell(true).findNext();
+    let row;
+    if (hit) {
+      row = hit.getRow();
+      sh.getRange(row, 2, 1, 2).setValues([[done, done ? new Date() : '']]);
+    } else {
+      sh.appendRow([itemId, done, done ? new Date() : '', '']);
+      row = sh.getLastRow();
+      sh.getRange(row, 2).insertCheckboxes().setValue(done);
+    }
+    sh.getRange(row, 5, 1, 2).insertCheckboxes().setValues([[!!scanned, !!turnedIn]]);
+    return true;
+  });
+}
+
+/** Adds the Scanned and Turned in headers to progress tabs made before they existed. */
+function stepColumns_(sh) {
+  if (sh.getMaxColumns() < 6) sh.insertColumnsAfter(sh.getMaxColumns(), 6 - sh.getMaxColumns());
+  if (!sh.getRange(1, 5).getValue()) sh.getRange(1, 5, 1, 2).setValues([['Scanned', 'Turned in']]).setFontWeight('bold');
 }
 
 function setNote(runId, itemId, note) {
