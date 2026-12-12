@@ -249,15 +249,13 @@ function buildGame(game, payload) {
   var byId = {}, byName = {};
   items.forEach(function (it) { byId[it.id] = it; if (!byName[norm(it.name)]) byName[norm(it.name)] = it; });
   // Scans you have to turn in get two checkboxes (Scanned, Turned in): ME3 scan targets
-  // linked to a side mission, or with a matching Intel row (turned in at Liara's terminal).
-  var intel = {};
-  items.forEach(function (it) { if (/^intel$/i.test(it.type)) intel[norm(it.name)] = true; });
+  // linked to a side mission, or whose reward is intel (turned in at Liara's terminal).
   items.forEach(function (it) {
     if (!/scan target/i.test(it.type)) return;
     var quest = (it.linked || '').split(/[,;\s]+/).map(function (l) { return byId[l]; })
       .filter(function (l) { return l && l.section === 'missions'; })[0];
     if (quest) it.turnIn = 'Turn it in to finish ' + quest.name + '.';
-    else if (intel[norm(it.name)]) it.turnIn = "Turn it in at Liara's terminal.";
+    else if (/^intel$/i.test(it.reward)) it.turnIn = "Turn it in at Liara's terminal.";
   });
   var stageMap = {};
   (S.stages[game] || []).forEach(function (st) {
