@@ -1038,6 +1038,14 @@ function checkRow(it) {
 }
 
 /* Lists */
+// Where an item is found: the part of Where before the first colon ("Citadel: Kassa Fabrication" -> Citadel).
+// Normandy decks read "Normandy Deck 4"; a Where with no colon is used whole.
+function placeOf(it) {
+  var w = (it.where || '').trim();
+  if (!w) return 'Other';
+  var i = w.indexOf(':'), p = i > 0 ? w.slice(0, i).trim() : w;
+  return /^deck\b/i.test(p) ? 'Normandy ' + p : p;
+}
 // Mission kinds, worked out from Type and Category. Errands are talk, fetch, turn-in and
 // scan-and-report jobs; Side is everything else that isn't the main story.
 var KIND_LABELS = { main: 'Main', side: 'Side missions', errand: 'Errands' };
@@ -1070,8 +1078,10 @@ function renderList(section) {
     return true;
   });
   // group. Missions always group by when they open: their Group column holds timing or mission type, not places.
-  var canGroup = section !== 'missions';
-  var grp = canGroup ? F.group : 'stage';
+  // Items always group by where you find them (see placeOf); their Group column is just where they end up.
+  // Gear always groups by its Group column (the kind of gear: Assault Rifles, Helmets...).
+  var canGroup = section === 'scan';
+  var grp = section === 'items' ? 'place' : section === 'gear' ? 'group' : canGroup ? F.group : 'stage';
   var groups = [], gmap = {};
   shown.forEach(function (x) {
     var key, label, ord;
@@ -1084,6 +1094,8 @@ function renderList(section) {
         var ords = x.it.openAlts.map(function (a) { return a.ord || (a.dep ? (a.dep.openOrd || 0) + 0.5 : 0); }).filter(Boolean);
         ord = ords.length ? Math.min.apply(null, ords) : 0; }
       else if (x.it.opens && x.it.openOrd === null && !x.it.openDep) { key = 'x-' + x.it.opens; label = 'After ' + x.it.opens; ord = 0; }
+    } else if (grp === 'place') {
+      label = placeOf(x.it); key = 'p' + label; ord = 0;
     } else {
       key = 'g' + (x.it.group || 'Other'); label = x.it.group || 'Other'; ord = groups.length;
     }
@@ -1091,6 +1103,7 @@ function renderList(section) {
     gmap[key].rows.push(x);
   });
   if (grp === 'stage') groups.sort(function (a, b) { return a.ord - b.ord; });
+  if (grp === 'place') groups.sort(function (a, b) { return a.label.localeCompare(b.label, undefined, { numeric: true }); });
   // Missions split each timing group into Main, Side and Errands (see missionKind).
   var byKind = section === 'missions';
   var kindRank = { main: 0, side: 1, errand: 2 };
@@ -1168,6 +1181,7 @@ function weaponLevels(it) {
 }
 function itemRow(it, st) {
   var b = [];
+  var plain = it.section === 'items'; // Items rows carry no status labels.
   if (st === 'missed') b.push('<span class="pill gone">Missed</span>');
   else if (st === 'locked') b.push('<span class="pill">Opens after ' + esc(it.openAlts ? it.opens : it.openDep ? it.openDep.name : (stageName(S.game, it.openOrd) || it.opens)) + '</span>');
   else if (st !== 'done' && it.due) {
@@ -1197,7 +1211,7 @@ function itemRow(it, st) {
   var opener = '<button type="button" class="open" data-expand="' + esc(expKey) + '" aria-expanded="' + open + '"><span class="nm">' + esc(nm) + '</span>' + (meta ? '<span class="meta">' + esc(meta) + '</span>' : '') + '</button>';
   var h = '<div class="item ' + st + '"><div class="ihead">' + box +
     (two ? '<div class="icol">' + opener + stepBoxes(it) + '</div>' : opener) +
-    '<div class="badges">' + b.join('') + '</div></div>';
+    (plain ? '' : '<div class="badges">' + b.join('') + '</div>') + '</div>';
   if (open) {
     var f = function (k, v, full) { return v ? '<div' + (full ? ' class="full"' : '') + '><div class="k">' + k + '</div>' + esc(v) + '</div>' : ''; };
     var lvls = it.maxLevel ? weaponLevels(it) : !G ? '' : ('<div class="full"><div class="k">Levels</div><div class="steps">' + G.members.map(function (m) {
@@ -1206,7 +1220,7 @@ function itemRow(it, st) {
     var links = (it.linked || '').split(/[,;\s]+/).filter(function (x) { return /^ME\d-/.test(x); });
     h += '<div class="detail">' + lvls + (it.about && it.about.length > 120 ? f('What it is', it.about, true) : '') + f('Get it', it.how) + f('Where', it.where) + f('Do it', it.what) + f('Turn in', it.turnIn) + f('Reward', it.reward) +
       f('War assets', it.war && it.war !== '0' ? it.war : '') + f('Available when', it.avail) + f('Can finish after', it.canFinish) +
-      f('Due before', it.due) + f('Notes', it.notes, true);
+      (plain ? f('Available after', it.opens) : f('Due before', it.due)) + f('Notes', it.notes, true);
     if (links.length) {
       h += '<div class="full"><div class="k">Linked</div>' + links.map(function (id) {
         var li = S.data[S.game].byId[id];
