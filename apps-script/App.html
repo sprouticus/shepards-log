@@ -225,7 +225,7 @@ function getImage(key) {
 function sectionOf(type) {
   var t = String(type).toLowerCase();
   if (/^(item|keepsake|cabin item)s?$/.test(t)) return 'items';
-  if (/scan|collectible|intel/.test(t)) return 'scan';
+  if (/scan|collectible|intel|credit/.test(t)) return 'scan';
   if (/gear|license|upgrade|weapon|armor|mod/.test(t)) return 'gear';
   return 'missions';
 }
@@ -242,6 +242,8 @@ function buildGame(game, payload) {
     var it = {};
     Object.keys(C).forEach(function (k) { it[k] = C[k] >= 0 ? String(r[C[k]] || '').trim() : ''; });
     it.section = sectionOf(it.type);
+    // Credit scans sit under Scanning but don't count toward any percentage.
+    it.bonus = /credit/i.test(it.type);
     return it;
   });
   var byId = {}, byName = {};
@@ -264,8 +266,18 @@ function buildGame(game, payload) {
   });
   items.forEach(function (it) {
     it.dueOrd = it.due ? (stageMap[norm(it.due)] || null) : null;
-    it.openOrd = it.opens ? (stageMap[norm(it.opens)] || null) : 0;
-    it.openDep = (it.opens && it.openOrd === null) ? byName[norm(it.opens)] || null : null;
+    // "Opens after" can name a story stage, a mission, or several joined by " or " (opens when any is done).
+    var alts = it.opens ? it.opens.split(/\s+or\s+/i) : [];
+    if (alts.length > 1) {
+      it.openAlts = alts.map(function (a) {
+        var ord = stageMap[norm(a)] || null;
+        return { ord: ord, dep: ord === null ? byName[norm(a)] || null : null, name: a };
+      });
+      it.openOrd = null; it.openDep = null;
+    } else {
+      it.openOrd = it.opens ? (stageMap[norm(it.opens)] || null) : 0;
+      it.openDep = (it.opens && it.openOrd === null) ? byName[norm(it.opens)] || null : null;
+    }
     var main = stageMap[norm(it.name)];
     it.stageSet = /main/i.test(it.type) && main ? main : null;
   });
@@ -300,7 +312,9 @@ function status(it) {
   if (isDone(it.id)) return 'done';
   var last = lastStage();
   if (it.dueOrd !== null && it.dueOrd <= last) return 'missed';
-  var open = it.openDep ? isDone(it.openDep.id) : (it.openOrd === null || it.openOrd <= last);
+  var open = it.openAlts
+    ? it.openAlts.some(function (a) { return a.dep ? isDone(a.dep.id) : (a.ord === null || a.ord <= last); })
+    : it.openDep ? isDone(it.openDep.id) : (it.openOrd === null || it.openOrd <= last);
   if (!open) return 'locked';
   if (it.dueOrd !== null && it.dueOrd === last + 1) return 'due';
   return 'open';
@@ -804,7 +818,7 @@ function renderSheet() {
   h += '<div class="cs-block"><h2>Service record</h2><div class="record">' + r.games.map(function (g) {
     var p;
     if (S.data[g]) {
-      var sc = counted(S.data[g].items).filter(function (it) { return it.section === 'missions' || it.section === 'scan'; });
+      var sc = counted(S.data[g].items).filter(function (it) { return (it.section === 'missions' || it.section === 'scan') && !it.bonus; });
       p = pct(sc.filter(function (it) { return isDone(it.id); }).length, sc.length);
     } else {
       p = pct((r.doneByGame || {})[g] || 0, (r.totals || {})[g] || 0);
@@ -872,7 +886,7 @@ function renderDash() {
   setBg(S.game.toLowerCase());
   var items = counted(gameItems());
   var scoredKeys = SECTIONS.filter(function (s) { return s.scored; }).map(function (s) { return s.key; });
-  var scored = items.filter(function (it) { return scoredKeys.indexOf(it.section) >= 0; });
+  var scored = items.filter(function (it) { return scoredKeys.indexOf(it.section) >= 0 && !it.bonus; });
   var done = scored.filter(function (it) { return isDone(it.id); }).length;
   var last = lastStage();
   var stages = S.stages[S.game] || [];
@@ -887,7 +901,7 @@ function renderDash() {
 
   h += importBanner();
   h += '<div class="bars">' + activeSections().map(function (s) {
-    var list = items.filter(function (it) { return it.section === s.key; });
+    var list = items.filter(function (it) { return it.section === s.key && !it.bonus; });
     var d = list.filter(function (it) { return isDone(it.id); }).length;
     return '<button type="button" class="card barcard" data-go="' + s.key + '" style="text-align:left;cursor:pointer;color:var(--text)">' +
       '<div class="top"><span class="lbl">' + cardIcon(s.key) + '<span class="muted">' + sectionLabel(s.key) + '</span></span><b class="pctv">' + pct(d, list.length) + '%</b></div>' +
@@ -991,10 +1005,14 @@ function renderList(section) {
   shown.forEach(function (x) {
     var key, label, ord;
     if (F.group === 'stage') {
-      ord = x.it.openOrd || 0;
+      // A group that opens after a mission sorts just after the stage where that mission opens.
+      ord = x.it.openDep ? (x.it.openDep.openOrd || 0) + 0.5 : (x.it.openOrd || 0);
       key = 's' + ord + (x.it.openDep ? '-' + x.it.openDep.id : '');
       label = x.it.openDep ? 'After ' + x.it.openDep.name : (ord ? 'After ' + stageName(S.game, ord) : 'Open from the start');
-      if (x.it.opens && x.it.openOrd === null && !x.it.openDep) { key = 'x-' + x.it.opens; label = 'After ' + x.it.opens; ord = 0; }
+      if (x.it.openAlts) { key = 'a-' + x.it.opens; label = 'After ' + x.it.openAlts.map(function (a) { return a.dep ? a.dep.name : (a.ord ? stageName(S.game, a.ord) : a.name); }).join(' or ');
+        var ords = x.it.openAlts.map(function (a) { return a.ord || (a.dep ? (a.dep.openOrd || 0) + 0.5 : 0); }).filter(Boolean);
+        ord = ords.length ? Math.min.apply(null, ords) : 0; }
+      else if (x.it.opens && x.it.openOrd === null && !x.it.openDep) { key = 'x-' + x.it.opens; label = 'After ' + x.it.opens; ord = 0; }
     } else {
       key = 'g' + (x.it.group || 'Other'); label = x.it.group || 'Other'; ord = groups.length;
     }
@@ -1057,11 +1075,12 @@ function renderList(section) {
 function itemRow(it, st) {
   var b = [];
   if (st === 'missed') b.push('<span class="pill gone">Missed</span>');
-  else if (st === 'locked') b.push('<span class="pill">Opens after ' + esc(it.openDep ? it.openDep.name : (stageName(S.game, it.openOrd) || it.opens)) + '</span>');
+  else if (st === 'locked') b.push('<span class="pill">Opens after ' + esc(it.openAlts ? it.opens : it.openDep ? it.openDep.name : (stageName(S.game, it.openOrd) || it.opens)) + '</span>');
   else if (st !== 'done' && it.due) {
     if (it.dueOrd !== null) b.push('<span class="pill ' + (st === 'due' ? 'red' : '') + '">Before ' + esc(stageName(S.game, it.dueOrd)) + '</span>');
     else b.push('<span class="pill amber">' + esc(it.due.length > 28 ? it.due.slice(0, 26) + '…' : it.due) + '</span>');
   }
+  if (it.bonus) b.push('<span class="pill">Not counted</span>');
   if (isTwoStep(it) && st !== 'done' && stepsOf(it.id).scanned) b.push('<span class="pill amber">Needs turn-in</span>');
   if (it.war && it.war !== '0') b.push('<span class="pill mint">+' + esc(it.war) + '</span>');
   var meta = it.about ? (it.about.length > 120 ? it.about.slice(0, 117) + '…' : it.about) : (it.where || it.cat);

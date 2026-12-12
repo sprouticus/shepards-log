@@ -410,10 +410,11 @@ function setEnding(runId, game, ending) {
   });
 }
 
-/** Same sorting as sectionOf() in App.html: missions and scanning count, gear and items don't. */
+/** Same sorting as sectionOf() in App.html: missions and scanning count, gear, items and credit scans don't. */
 function isScoredType_(type) {
   const t = String(type).toLowerCase();
   if (/^(item|keepsake|cabin item)s?$/.test(t)) return false;
+  if (/credit/.test(t)) return false; // credit scans show under Scanning but don't count
   if (/scan|collectible|intel/.test(t)) return true;
   if (/gear|license|upgrade|weapon|armor|mod/.test(t)) return false;
   return true;
