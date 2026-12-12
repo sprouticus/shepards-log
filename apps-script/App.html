@@ -248,6 +248,20 @@ function buildGame(game, payload) {
   });
   var byId = {}, byName = {};
   items.forEach(function (it) { byId[it.id] = it; if (!byName[norm(it.name)]) byName[norm(it.name)] = it; });
+  // Gear that comes in levels (Medi-Gel Capacity I, II, III... or ME2's repeated research upgrades)
+  // shows as one row that steps up a level each time you check it.
+  var TIER = /^(.*?)\s+(I|II|III|IV|V|VI|VII|VIII|IX|X)$/, ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  var tiers = {};
+  items.forEach(function (it) {
+    if (it.section !== 'gear') return;
+    var m = TIER.exec(it.name), base = m ? m[1] : it.name, k = [it.type, it.cat, it.group, base].join('|');
+    (tiers[k] = tiers[k] || { key: k, base: base, members: [] }).members.push(it);
+  });
+  Object.keys(tiers).forEach(function (k) {
+    var G = tiers[k];
+    if (G.members.length < 2) { delete tiers[k]; return; }
+    G.members.forEach(function (it, i) { var m = TIER.exec(it.name); it.tier = G; it.tierIdx = i; it.tierLabel = m ? m[2] : (ROMAN[i] || String(i + 1)); });
+  });
   // Scans you have to turn in get two checkboxes (Scanned, Turned in): ME3 scan targets
   // linked to a side mission, or whose reward is intel (turned in at Liara's terminal).
   items.forEach(function (it) {
@@ -279,7 +293,7 @@ function buildGame(game, payload) {
     var main = stageMap[norm(it.name)];
     it.stageSet = /main/i.test(it.type) && main ? main : null;
   });
-  S.data[game] = { items: items, byId: byId, stageMap: stageMap };
+  S.data[game] = { items: items, byId: byId, stageMap: stageMap, tiers: tiers };
 }
 function stageName(game, order) {
   var st = (S.stages[game] || []).find(function (s) { return s.order === order; });
@@ -288,6 +302,20 @@ function stageName(game, order) {
 function lastStage() { return S.run ? (S.run.stages[S.game] || 0) : 0; }
 function isDone(id) { return !!(S.progress[id] && S.progress[id].done); }
 function isTwoStep(it) { return !!(it && it.turnIn); }
+// For a gear group with levels: the next level to get, or the last one once all are done.
+function tierRep(G) { for (var i = 0; i < G.members.length; i++) if (!isDone(G.members[i].id)) return G.members[i]; return G.members[G.members.length - 1]; }
+// Replaces every level of a gear group with one row (its next level).
+function collapseTiers(list) {
+  var seen = {};
+  return list.filter(function (it) { if (!it.tier) return true; if (seen[it.tier.key]) return false; seen[it.tier.key] = 1; return true; })
+    .map(function (it) { return it.tier ? tierRep(it.tier) : it; });
+}
+function tierCheck(key, checked) {
+  var G = S.data[S.game].tiers[key];
+  if (!G) return;
+  if (checked) { var next = G.members.filter(function (m) { return !isDone(m.id); })[0]; if (next) toggle(next.id, true); }
+  else { var last = G.members.filter(function (m) { return isDone(m.id); }).pop(); if (last) toggle(last.id, false); }
+}
 // Older runs only saved Done, so a done item with no steps saved counts as both checked.
 function stepsOf(id) {
   var p = S.progress[id] || {};
@@ -929,7 +957,7 @@ function renderDash() {
       var target = s.order === last ? s.order - 1 : s.order;
       return '<button type="button" class="node ' + cls + '" data-stage="' + target + '" title="' + esc(s.mission) + (s.notes ? ' — ' + esc(s.notes) : '') + '"' +
         (s.onTimeline ? '' : ' style="opacity:.75"') + ' aria-label="' + esc(s.stage) + (s.order <= last ? ', finished' : '') + '. Mark as last finished."><div class="dot"></div><div class="nm">' + esc(s.stage) + '</div>' + sub + '</button>';
-    }).join('') + '</div><p class="muted" style="margin:10px 0 0;font-size:13px">Tap the last story mission you finished. Tap the current one again to step back.</p></section>';
+    }).join('') + '</div></section>';
   h += storyHtml(S.game, stages, last);
   h += choicesHtml(S.game, last);
 
@@ -949,7 +977,7 @@ function renderDash() {
 
   // Aside
   var openBy = {}, soonBy = {}, soonNames = [];
-  items.forEach(function (it) {
+  collapseTiers(items).forEach(function (it) {
     var st = status(it);
     if (st === 'open' || st === 'due') openBy[it.section] = (openBy[it.section] || 0) + 1;
     if (st === 'locked' && it.openOrd === last + 1) { soonBy[it.section] = (soonBy[it.section] || 0) + 1; if (soonNames.length < 4) soonNames.push(it.name); }
@@ -978,7 +1006,7 @@ function checkRow(it) {
 /* Lists */
 function renderList(section) {
   setBg(SECTIONS.find(function (s) { return s.key === section; }).img);
-  var all = counted(gameItems()).filter(function (it) { return it.section === section; });
+  var all = collapseTiers(counted(gameItems()).filter(function (it) { return it.section === section; }));
   var withSt = all.map(function (it) { return { it: it, st: status(it) }; });
   var counts = { open: 0, due: 0, locked: 0, done: 0, missed: 0, all: withSt.length };
   withSt.forEach(function (x) { counts[x.st]++; if (x.st === 'due') counts.open++; });
@@ -1083,17 +1111,25 @@ function itemRow(it, st) {
   if (it.war && it.war !== '0') b.push('<span class="pill mint">+' + esc(it.war) + '</span>');
   var meta = it.about ? (it.about.length > 120 ? it.about.slice(0, 117) + '…' : it.about) : (it.where || it.cat);
   var open = !!S.open[it.id];
-  var two = isTwoStep(it);
+  var two = isTwoStep(it), G = it.tier;
+  var nm = G ? G.base + ' ' + it.tierLabel : it.name;
+  if (G) { b.unshift('<span class="pill' + (st === 'done' ? ' mint' : '') + '">' + (st === 'done' ? 'All ' + G.members.length + ' levels' : 'Level ' + (it.tierIdx + 1) + ' of ' + G.members.length) + '</span>'); }
+  var expKey = G ? 't:' + G.key : it.id;
+  open = !!S.open[expKey];
   var box = two ? stepBadge(it)
+    : G ? '<input type="checkbox" data-tierbox="' + esc(G.key) + '"' + (st === 'done' ? ' checked' : '') + ' aria-label="' + esc(nm) + '">'
     : '<input type="checkbox" data-toggle="' + esc(it.id) + '"' + (st === 'done' ? ' checked' : '') + ' aria-label="' + esc(it.name) + '">';
-  var opener = '<button type="button" class="open" data-expand="' + esc(it.id) + '" aria-expanded="' + open + '"><span class="nm">' + esc(it.name) + '</span>' + (meta ? '<span class="meta">' + esc(meta) + '</span>' : '') + '</button>';
+  var opener = '<button type="button" class="open" data-expand="' + esc(expKey) + '" aria-expanded="' + open + '"><span class="nm">' + esc(nm) + '</span>' + (meta ? '<span class="meta">' + esc(meta) + '</span>' : '') + '</button>';
   var h = '<div class="item ' + st + '"><div class="ihead">' + box +
     (two ? '<div class="icol">' + opener + stepBoxes(it) + '</div>' : opener) +
     '<div class="badges">' + b.join('') + '</div></div>';
   if (open) {
     var f = function (k, v, full) { return v ? '<div' + (full ? ' class="full"' : '') + '><div class="k">' + k + '</div>' + esc(v) + '</div>' : ''; };
+    var lvls = !G ? '' : ('<div class="full"><div class="k">Levels</div><div class="steps">' + G.members.map(function (m) {
+        return '<label class="step"><input type="checkbox" data-toggle="' + esc(m.id) + '"' + (isDone(m.id) ? ' checked' : '') + '><span>' + esc(m.tierLabel) + '</span></label>';
+      }).join('') + '</div></div>');
     var links = (it.linked || '').split(/[,;\s]+/).filter(function (x) { return /^ME\d-/.test(x); });
-    h += '<div class="detail">' + (it.about && it.about.length > 120 ? f('What it is', it.about, true) : '') + f('Get it', it.how) + f('Where', it.where) + f('Do it', it.what) + f('Turn in', it.turnIn) + f('Reward', it.reward) +
+    h += '<div class="detail">' + lvls + (it.about && it.about.length > 120 ? f('What it is', it.about, true) : '') + f('Get it', it.how) + f('Where', it.where) + f('Do it', it.what) + f('Turn in', it.turnIn) + f('Reward', it.reward) +
       f('War assets', it.war && it.war !== '0' ? it.war : '') + f('Available when', it.avail) + f('Can finish after', it.canFinish) +
       f('Due before', it.due) + f('Notes', it.notes, true);
     if (links.length) {
@@ -1107,8 +1143,7 @@ function itemRow(it, st) {
     if (NOTE_SECTIONS.indexOf(it.section) !== -1 || note) {
       h += '<label class="full"><span class="k">My note for this run</span><textarea data-note="' + esc(it.id) + '" placeholder="Add a note">' + esc(note) + '</textarea></label>';
     }
-    if (it.checked) h += '<div class="full" style="font-size:13px"><span class="pill' + (it.checked === 'Unsure' ? ' amber' : it.checked === 'Not checked' ? '' : ' mint') + '">' + esc(it.checked) + '</span> <span class="muted">' + esc(it.checkNote.replace(/ Source: \S+$/, '')) + '</span></div>';
-    h += '<div class="full muted" style="font-size:12px">' + esc(it.id) + (it.source ? ' · Source: ' + esc(it.source) : '') + '</div></div>';
+    h += '</div>';
   }
   return h + '</div>';
 }
@@ -1143,6 +1178,7 @@ app.addEventListener('click', function (e) {
 app.addEventListener('change', function (e) {
   var t = e.target;
   if (t.hasAttribute('data-toggle')) toggle(t.getAttribute('data-toggle'), t.checked);
+  else if (t.hasAttribute('data-tierbox')) tierCheck(t.getAttribute('data-tierbox'), t.checked);
   else if (t.hasAttribute('data-step')) toggleStep(t.getAttribute('data-id'), t.getAttribute('data-step'), t.checked);
   else if (t.hasAttribute('data-note')) saveNote(t.getAttribute('data-note'), t.value);
   else if (t.hasAttribute('data-gamesel')) switchGame(t.value);

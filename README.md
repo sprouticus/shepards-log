@@ -8,6 +8,8 @@ A completionist tracker for **Mass Effect Legendary Edition**, built on Google S
 
 - **Every mission, scan, collectible, upgrade and cabin item** for all three games: about 1,200 rows, each with what it is, how to get it, where it is and what to do.
 - **Missable warnings.** Tap the last story mission you finished on the timeline, and the app shows what's due before the next one and what you've already missed.
+- **What you can miss inside a mission.** Mission notes flag side tasks hidden inside other missions (like Aria's couch on Omega), the loot to grab, and the decisions that matter later. Search finds them by name.
+- **Scans you have to turn in** get two checkboxes, Scanned and Turned in, and only count as done when both are checked. Credit caches are listed too but don't count toward your percentage.
 - **A story recap** of everything you've finished so far, with no spoilers for what's ahead.
 - **Your choices.** Record big decisions (Virmire, the rachni, the Suicide Mission, the genophage and more) as you go. The recaps use them.
 - **Import your history.** Starting in ME2 or ME3? A short questionnaire records what happened in your earlier saves.
@@ -16,9 +18,11 @@ A completionist tracker for **Mass Effect Legendary Edition**, built on Google S
 - **Several playthroughs** side by side, each with its own progress.
 - Works on desktop and phone. Add it to your home screen and it feels like an app.
 
-| Missions | Character sheet | Import questionnaire |
-|---|---|---|
-| ![Missions](docs/screenshots/missions.jpg) | ![Character sheet](docs/screenshots/character-sheet.jpg) | ![Questionnaire](docs/screenshots/import.jpg) |
+| Missions | Scanning |
+|---|---|
+| ![Missions](docs/screenshots/missions.jpg) | ![Scanning](docs/screenshots/scanning.jpg) |
+| **Character sheet** | **Import questionnaire** |
+| ![Character sheet](docs/screenshots/character-sheet.jpg) | ![Questionnaire](docs/screenshots/import.jpg) |
 
 ## Get started
 
