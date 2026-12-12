@@ -236,7 +236,7 @@ function buildGame(game, payload) {
     id: col('ID'), type: col('Type'), cat: col('Category'), group: col('Group'), name: col('Name'), about: col('About'),
     opens: col('Opens after'), canFinish: col('Can finish after'), due: col('Due before'),
     avail: col('Available when'), how: col('How to get it'), where: col('Where'), what: col('What to do'),
-    reward: col('Reward'), checked: col('Checked'), checkNote: col('Check notes'), war: col('War assets'), notes: col('Notes'), linked: col('Linked ID'), source: col('Source')
+    reward: col('Reward'), checked: col('Checked'), checkNote: col('Check notes'), war: col('War assets'), notes: col('Notes'), linked: col('Linked ID'), source: col('Source'), maxLevel: col('Max level')
   };
   var items = payload.rows.map(function (r) {
     var it = {};
@@ -244,6 +244,7 @@ function buildGame(game, payload) {
     it.section = sectionOf(it.type);
     // Credit scans sit under Scanning but don't count toward any percentage.
     it.bonus = /credit/i.test(it.type);
+    it.maxLevel = Number(it.maxLevel) || 0;
     return it;
   });
   var byId = {}, byName = {};
@@ -300,7 +301,24 @@ function stageName(game, order) {
   return st ? st.stage : '';
 }
 function lastStage() { return S.run ? (S.run.stages[S.game] || 0) : 0; }
-function isDone(id) { return !!(S.progress[id] && S.progress[id].done); }
+var ROMAN_N = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+function itemById(id) { var g = S.data[String(id).slice(0, 3)]; return g ? g.byId[id] : null; }
+// ME3 weapons have levels (Max level column). A first playthrough caps them at V;
+// New Game+ (set on the Shepard page) allows up to the weapon's Max level.
+function levelCap(it) { return it.maxLevel ? (S.run && S.run.ngplus === 'Yes' ? it.maxLevel : Math.min(5, it.maxLevel)) : 0; }
+// Runs from before levels existed only saved Done, which meant "picked it up": level I.
+function levelOf(id) { var p = S.progress[id]; return p ? (p.level || (p.done ? 1 : 0)) : 0; }
+function isDone(id) {
+  var it = itemById(id);
+  if (it && it.maxLevel) return levelOf(id) >= levelCap(it);
+  return !!(S.progress[id] && S.progress[id].done);
+}
+// How far along a levelled item is (a weapon, or a gear group like Medi-Gel Capacity I–VI), or null.
+function levelProgress(it) {
+  if (it.maxLevel) { var cap = levelCap(it); return { have: Math.min(levelOf(it.id), cap), of: cap }; }
+  if (it.tier) return { have: it.tier.members.filter(function (m) { return isDone(m.id); }).length, of: it.tier.members.length };
+  return null;
+}
 function isTwoStep(it) { return !!(it && it.turnIn); }
 // For a gear group with levels: the next level to get, or the last one once all are done.
 function tierRep(G) { for (var i = 0; i < G.members.length; i++) if (!isDone(G.members[i].id)) return G.members[i]; return G.members[G.members.length - 1]; }
@@ -411,6 +429,19 @@ function toggle(id, done, quiet) {
       toggle(id, prev, true);
     });
   }
+}
+// Sets the level reached on a weapon (0 = not picked up yet).
+function setLevel(id, n, quiet) {
+  var it = itemById(id);
+  if (!it || !S.run) return;
+  var prev = levelOf(id), cap = levelCap(it);
+  n = Math.max(0, Math.min(n, it.maxLevel));
+  S.progress[id] = Object.assign({}, S.progress[id] || { note: '' }, { level: n, done: n >= cap });
+  render();
+  call('setLevel', S.run.id, id, n, n >= cap).catch(function (e) {
+    S.progress[id] = Object.assign({}, S.progress[id], { level: prev, done: prev >= cap }); render(); fail(e);
+  });
+  if (!quiet) toast(it.name + ': ' + (n ? 'level ' + ROMAN_N[n - 1] : 'not picked up'), 'Undo', function () { setLevel(id, prev, true); });
 }
 // Checks or unchecks one step (scanned or turnedIn) of a two-step scan.
 function toggleStep(id, step, value, quiet) {
@@ -839,6 +870,9 @@ function renderSheet() {
     sheetSelect('gender', 'Gender', GENDERS, r.gender) +
     sheetInput('face', 'Face code', r.face, 'Optional') +
     '<label class="sfield"><span>Started</span><div class="static">' + esc(r.started) + '</div></label>' +
+    // Decides the ME3 weapon level cap: V on a first playthrough, X in New Game+.
+    (r.games.indexOf('ME3') >= 0 ? '<label class="sfield"><span>ME3 playthrough</span><select data-field="ngplus">' +
+      '<option value=""' + (r.ngplus !== 'Yes' ? ' selected' : '') + '>First playthrough</option><option value="Yes"' + (r.ngplus === 'Yes' ? ' selected' : '') + '>New Game+</option></select></label>' : '') +
     '</div></div>';
   // Service record
   h += '<div class="cs-block"><h2>Service record</h2><div class="record">' + r.games.map(function (g) {
@@ -1121,6 +1155,17 @@ function renderList(section) {
   var more = document.getElementById('more');
   if (more) more.onclick = function () { S.limit += 150; render(); };
 }
+// Level chips for a weapon. Levels past this run's cap show but can't be checked.
+function weaponLevels(it) {
+  var have = levelOf(it.id), cap = levelCap(it), h = '<div class="full"><div class="k">Levels</div><div class="steps">';
+  for (var n = 1; n <= it.maxLevel; n++) {
+    h += '<label class="step"><input type="checkbox" data-lvl="' + esc(it.id) + '" data-n="' + n + '"' + (n <= have ? ' checked' : '') + (n > cap ? ' disabled' : '') + '><span>' + ROMAN_N[n - 1] + '</span></label>';
+  }
+  h += '</div>';
+  if (cap < it.maxLevel) h += '<p class="muted" style="margin:8px 0 0;font-size:13px">' + ROMAN_N[cap] + (it.maxLevel > cap + 1 ? '–' + ROMAN_N[it.maxLevel - 1] : '') +
+    ': New Game+ only. Set it on the Shepard page.</p>';
+  return h + '</div>';
+}
 function itemRow(it, st) {
   var b = [];
   if (st === 'missed') b.push('<span class="pill gone">Missed</span>');
@@ -1136,10 +1181,17 @@ function itemRow(it, st) {
   var open = !!S.open[it.id];
   var two = isTwoStep(it), G = it.tier;
   var nm = G ? G.base + ' ' + it.tierLabel : it.name;
-  if (G) { b.unshift('<span class="pill' + (st === 'done' ? ' mint' : '') + '">' + (st === 'done' ? 'All ' + G.members.length + ' levels' : 'Level ' + (it.tierIdx + 1) + ' of ' + G.members.length) + '</span>'); }
+  // Levelled gear: amber while part-way, like a scan that still needs turning in.
+  var lp = levelProgress(it), partial = !!(lp && st !== 'done' && lp.have > 0 && lp.have < lp.of);
+  if (lp) b.unshift(st === 'done' ? '<span class="pill mint">' + (G ? 'All ' + lp.of + ' levels' : 'Level ' + ROMAN_N[lp.of - 1]) + '</span>'
+    : partial ? '<span class="pill amber">Level ' + lp.have + ' of ' + lp.of + '</span>'
+    : '<span class="pill">' + lp.of + ' levels</span>');
   var expKey = G ? 't:' + G.key : it.id;
   open = !!S.open[expKey];
   var box = two ? stepBadge(it)
+    : partial ? '<button type="button" class="stepbadge half" ' + (G ? 'data-tierup="' + esc(G.key) + '"' : 'data-levelup="' + esc(it.id) + '"') +
+      ' aria-label="' + esc(nm) + ': level ' + lp.have + ' of ' + lp.of + '. Add a level">' + lp.have + '/' + lp.of + '</button>'
+    : it.maxLevel ? '<input type="checkbox" data-levelbox="' + esc(it.id) + '"' + (st === 'done' ? ' checked' : '') + ' aria-label="' + esc(it.name) + '">'
     : G ? '<input type="checkbox" data-tierbox="' + esc(G.key) + '"' + (st === 'done' ? ' checked' : '') + ' aria-label="' + esc(nm) + '">'
     : '<input type="checkbox" data-toggle="' + esc(it.id) + '"' + (st === 'done' ? ' checked' : '') + ' aria-label="' + esc(it.name) + '">';
   var opener = '<button type="button" class="open" data-expand="' + esc(expKey) + '" aria-expanded="' + open + '"><span class="nm">' + esc(nm) + '</span>' + (meta ? '<span class="meta">' + esc(meta) + '</span>' : '') + '</button>';
@@ -1148,7 +1200,7 @@ function itemRow(it, st) {
     '<div class="badges">' + b.join('') + '</div></div>';
   if (open) {
     var f = function (k, v, full) { return v ? '<div' + (full ? ' class="full"' : '') + '><div class="k">' + k + '</div>' + esc(v) + '</div>' : ''; };
-    var lvls = !G ? '' : ('<div class="full"><div class="k">Levels</div><div class="steps">' + G.members.map(function (m) {
+    var lvls = it.maxLevel ? weaponLevels(it) : !G ? '' : ('<div class="full"><div class="k">Levels</div><div class="steps">' + G.members.map(function (m) {
         return '<label class="step"><input type="checkbox" data-toggle="' + esc(m.id) + '"' + (isDone(m.id) ? ' checked' : '') + '><span>' + esc(m.tierLabel) + '</span></label>';
       }).join('') + '</div></div>');
     var links = (it.linked || '').split(/[,;\s]+/).filter(function (x) { return /^ME\d-/.test(x); });
@@ -1173,9 +1225,11 @@ function itemRow(it, st) {
 
 /* ---------- Events (one delegated handler) ---------- */
 app.addEventListener('click', function (e) {
-  var el = e.target.closest('[data-go],[data-run],[data-game],[data-stage],[data-ending],[data-choice],[data-imp],[data-status],[data-cat],[data-group],[data-expand],[data-link]');
+  var el = e.target.closest('[data-go],[data-run],[data-game],[data-stage],[data-ending],[data-choice],[data-imp],[data-status],[data-cat],[data-group],[data-expand],[data-link],[data-levelup],[data-tierup]');
   if (!el || !app.contains(el)) return;
   if (el.hasAttribute('data-run')) return openRun(el.getAttribute('data-run'));
+  if (el.hasAttribute('data-levelup')) { var lu = el.getAttribute('data-levelup'); return setLevel(lu, levelOf(lu) + 1); }
+  if (el.hasAttribute('data-tierup')) return tierCheck(el.getAttribute('data-tierup'), true);
   if (el.hasAttribute('data-game')) { switchGame(el.getAttribute('data-game')); return; }
   if (el.hasAttribute('data-imp')) { var ia = el.getAttribute('data-imp'); return ia === 'pick' ? impPick(el.getAttribute('data-opt')) : impNav(ia, el.getAttribute('data-i')); }
   if (el.hasAttribute('data-choice')) return pickChoice(el.getAttribute('data-choice'), el.getAttribute('data-opt'));
@@ -1202,6 +1256,8 @@ app.addEventListener('change', function (e) {
   var t = e.target;
   if (t.hasAttribute('data-toggle')) toggle(t.getAttribute('data-toggle'), t.checked);
   else if (t.hasAttribute('data-tierbox')) tierCheck(t.getAttribute('data-tierbox'), t.checked);
+  else if (t.hasAttribute('data-levelbox')) { var lb = t.getAttribute('data-levelbox'); setLevel(lb, levelOf(lb) + (t.checked ? 1 : -1)); }
+  else if (t.hasAttribute('data-lvl')) { var ln = Number(t.getAttribute('data-n')); setLevel(t.getAttribute('data-lvl'), t.checked ? ln : ln - 1); }
   else if (t.hasAttribute('data-step')) toggleStep(t.getAttribute('data-id'), t.getAttribute('data-step'), t.checked);
   else if (t.hasAttribute('data-note')) saveNote(t.getAttribute('data-note'), t.value);
   else if (t.hasAttribute('data-gamesel')) switchGame(t.value);

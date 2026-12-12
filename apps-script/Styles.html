@@ -129,6 +129,8 @@ table.runs button{background:none;border:0;color:var(--accent);cursor:pointer;fo
 .steps input[type=checkbox]{width:18px;height:18px;margin:0}
 .stepbadge{flex:none;width:22px;height:22px;margin-top:2px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center;font-size:8px;font-weight:700;color:var(--muted);letter-spacing:-.02em}
 .stepbadge.half{border-color:var(--amber);color:var(--amber)}
+button.stepbadge{background:none;padding:0;cursor:pointer;font-family:inherit}
+.step:has(input:disabled){border-style:dashed;opacity:.45;cursor:default}
 .stepbadge.full{border-color:var(--mint);background:var(--mint);color:#081020;font-size:12px}
 .linkrow{display:flex;justify-content:space-between;width:100%;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--text);cursor:pointer;text-align:left}
 

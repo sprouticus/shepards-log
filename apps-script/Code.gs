@@ -39,8 +39,8 @@ const CONFIG = {
 
 const RUN_HEADERS = ['Run ID', 'Shepard', 'Class', 'Background', 'Games', 'Started',
   'Progress tab', 'Stage ME1', 'Stage ME2', 'Stage ME3', 'Current game',
-  'Ending ME1', 'Ending ME2', 'Ending ME3', 'Gender', 'Psych profile', 'Face code', 'Notes'];
-const PROGRESS_HEADERS = ['ID', 'Done', 'Done at', 'Note', 'Scanned', 'Turned in'];
+  'Ending ME1', 'Ending ME2', 'Ending ME3', 'Gender', 'Psych profile', 'Face code', 'Notes', 'ME3 New Game+'];
+const PROGRESS_HEADERS = ['ID', 'Done', 'Done at', 'Note', 'Scanned', 'Turned in', 'Level'];
 
 /* ---------- Entry points ---------- */
 
@@ -158,6 +158,10 @@ function runsSheet_() {
     sh = ss.insertSheet(CONFIG.RUNS_TAB);
     sh.getRange(1, 1, 1, RUN_HEADERS.length).setValues([RUN_HEADERS]).setFontWeight('bold');
     sh.setFrozenRows(1);
+  } else if (sh.getMaxColumns() < RUN_HEADERS.length || !sh.getRange(1, RUN_HEADERS.length).getValue()) {
+    // Runs tabs made before a column existed get the missing columns and headers.
+    if (sh.getMaxColumns() < RUN_HEADERS.length) sh.insertColumnsAfter(sh.getMaxColumns(), RUN_HEADERS.length - sh.getMaxColumns());
+    sh.getRange(1, 1, 1, RUN_HEADERS.length).setValues([RUN_HEADERS]).setFontWeight('bold');
   }
   return sh;
 }
@@ -178,7 +182,8 @@ function readRuns_() {
       stages: { ME1: Number(r[7]) || 0, ME2: Number(r[8]) || 0, ME3: Number(r[9]) || 0 },
       current: r[10] || String(r[4]).split(',')[0].trim(),
       endings: { ME1: String(r[11] || ''), ME2: String(r[12] || ''), ME3: String(r[13] || '') },
-      gender: String(r[14] || ''), psych: String(r[15] || ''), face: String(r[16] || ''), notes: String(r[17] || '')
+      gender: String(r[14] || ''), psych: String(r[15] || ''), face: String(r[16] || ''), notes: String(r[17] || ''),
+      ngplus: String(r[18] || '')
     }));
 }
 
@@ -269,7 +274,7 @@ function getProgress(runId) {
   const sh = progressSheet_(run);
   const out = {};
   if (sh.getLastRow() > 1) {
-    const nCol = Math.min(6, sh.getMaxColumns());
+    const nCol = Math.min(7, sh.getMaxColumns());
     sh.getRange(2, 1, sh.getLastRow() - 1, nCol).getValues().forEach(r => {
       if (!r[0]) return;
       const p = { done: r[1] === true, note: String(r[3] || '') };
@@ -279,6 +284,8 @@ function getProgress(runId) {
         p.scanned = sc === true;
         p.turnedIn = ti === true;
       }
+      // Items with levels (ME3 weapons) save the level reached in Level.
+      if (r[6] !== '' && r[6] !== undefined) p.level = Number(r[6]) || 0;
       out[r[0]] = p;
     });
   }
@@ -340,6 +347,33 @@ function setSteps(runId, itemId, scanned, turnedIn) {
     sh.getRange(row, 5, 1, 2).insertCheckboxes().setValues([[!!scanned, !!turnedIn]]);
     return true;
   });
+}
+
+/** Saves the level reached on an item with levels (ME3 weapons). Done is set when it reaches this run's cap. */
+function setLevel(runId, itemId, level, done) {
+  const n = Math.max(0, Math.min(10, Math.floor(Number(level) || 0)));
+  return withLock_(() => {
+    const sh = progressSheet_(findRun_(runId));
+    levelColumn_(sh);
+    const hit = sh.getRange('A:A').createTextFinder(itemId).matchEntireCell(true).findNext();
+    let row;
+    if (hit) {
+      row = hit.getRow();
+      sh.getRange(row, 2, 1, 2).setValues([[!!done, done ? new Date() : '']]);
+    } else {
+      sh.appendRow([itemId, !!done, done ? new Date() : '', '']);
+      row = sh.getLastRow();
+      sh.getRange(row, 2).insertCheckboxes().setValue(!!done);
+    }
+    sh.getRange(row, 7).setValue(n);
+    return true;
+  });
+}
+
+/** Adds the Level header to progress tabs made before it existed. */
+function levelColumn_(sh) {
+  if (sh.getMaxColumns() < 7) sh.insertColumnsAfter(sh.getMaxColumns(), 7 - sh.getMaxColumns());
+  if (!sh.getRange(1, 7).getValue()) sh.getRange(1, 7).setValue('Level').setFontWeight('bold');
 }
 
 /** Adds the Scanned and Turned in headers to progress tabs made before they existed. */
@@ -422,7 +456,8 @@ function isScoredType_(type) {
 
 /** Character sheet fields. Only these can be changed from the app. */
 function setRunField(runId, field, value) {
-  const col = { shepard: 2, cls: 3, background: 4, gender: 15, psych: 16, face: 17, notes: 18 }[field];
+  const col = { shepard: 2, cls: 3, background: 4, gender: 15, psych: 16, face: 17, notes: 18, ngplus: 19 }[field];
+  if (field === 'ngplus') value = value === 'Yes' ? 'Yes' : '';
   if (!col) throw new Error('Unknown field: ' + field);
   return withLock_(() => {
     const run = findRun_(runId);
