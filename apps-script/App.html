@@ -1026,11 +1026,13 @@ function renderList(section) {
     }
     return true;
   });
-  // group
+  // group. Missions always group by when they open: their Group column holds timing or mission type, not places.
+  var canGroup = section !== 'missions';
+  var grp = canGroup ? F.group : 'stage';
   var groups = [], gmap = {};
   shown.forEach(function (x) {
     var key, label, ord;
-    if (F.group === 'stage') {
+    if (grp === 'stage') {
       // A group that opens after a mission sorts just after the stage where that mission opens.
       ord = x.it.openDep ? (x.it.openDep.openOrd || 0) + 0.5 : (x.it.openOrd || 0);
       key = 's' + ord + (x.it.openDep ? '-' + x.it.openDep.id : '');
@@ -1045,7 +1047,7 @@ function renderList(section) {
     if (!gmap[key]) { gmap[key] = { label: label, ord: ord, rows: [] }; groups.push(gmap[key]); }
     gmap[key].rows.push(x);
   });
-  if (F.group === 'stage') groups.sort(function (a, b) { return a.ord - b.ord; });
+  if (grp === 'stage') groups.sort(function (a, b) { return a.ord - b.ord; });
   groups.forEach(function (g) {
     var rank = { due: 0, open: 1, locked: 2, missed: 3, done: 4 };
     g.rows.sort(function (a, b) { return rank[a.st] - rank[b.st]; });
@@ -1062,7 +1064,7 @@ function renderList(section) {
     (cats.length > 2 ? '<label class="selbox"><span class="sr">Type</span><select data-catsel>' + cats.map(function (c) {
       return '<option value="' + esc(c) + '"' + (F.cat === c ? ' selected' : '') + '>' + (c === 'All' ? 'All types' : esc(c) + ' (' + catCount[c] + ')') + '</option>';
     }).join('') + '</select></label>' : '') +
-    '<div class="groupseg" role="group" aria-label="Group by"><button type="button" data-group="stage" aria-pressed="' + (F.group === 'stage') + '">By when it opens</button><button type="button" data-group="group" aria-pressed="' + (F.group === 'group') + '">By location</button></div>' +
+    (!canGroup ? '' : '<div class="groupseg" role="group" aria-label="Group by"><button type="button" data-group="stage" aria-pressed="' + (F.group === 'stage') + '">By when it opens</button><button type="button" data-group="group" aria-pressed="' + (F.group === 'group') + '">By location</button></div>') +
     '</div>' +
     '<div class="statusbar" role="group" aria-label="Show">' +
     [['open', 'Open now'], ['due', 'Due soon'], ['locked', 'Not open yet'], ['done', 'Done'], ['missed', 'Missed'], ['all', 'Everything']].map(function (p) {
