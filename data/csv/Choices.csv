@@ -5,9 +5,11 @@ ME1-C003,ME1,The rachni queen,Spared her | Killed her,One,Noveria,ME1-M007,She c
 ME1-C004,ME1,Wrex on Virmire,Survived | Died | Never recruited,One,Virmire,ME1-M009,Decides whether Wrex or Wreav leads the krogan later.
 ME1-C005,ME1,Who survived Virmire?,Ashley | Kaidan,One,Virmire,ME1-M009,The survivor shows up again in ME2 and ME3.
 ME1-C006,ME1,Captain Kirrahe,Survived | Died,One,Virmire,ME1-M009,
-ME1-C007,ME1,"Balak, the batarian terrorist",Let him go | Killed him,One,Final Battle,ME1-M036,Bring Down the Sky DLC.
+ME1-C007,ME1,"Balak, the batarian terrorist",Let him go | Killed him | Didn't play Bring Down the Sky,One,Final Battle,ME1-M036,Bring Down the Sky DLC.
 ME1-C008,ME1,Humanity's councilor,Anderson | Udina,One,Final Battle,,
 ME1-C009,ME1,Romance,Ashley | Kaidan | Liara | Nobody,One,Final Battle,,
+ME1-C010,ME1,The Council at the Battle of the Citadel,Saved them | Let them die,One,Final Battle,ME1-M012,"Saving them costs Alliance ships. Decides several ME3 war assets, including the Destiny Ascension."
+ME1-C011,ME1,Khalisah al-Jilani's interview,Punched her | Didn't punch her,One,Final Battle,ME1-M037,Citadel: The Fourth Estate. Never punching her in any game is worth a war asset bonus in ME3.
 ME2-C001,ME2,Legion,Reactivated him | Sold him to Cerberus,One,Reaper IFF,,
 ME2-C002,ME2,Zaeed's loyalty mission,Saved the workers | Chased Vido,One,Suicide Mission,ME2-M017,
 ME2-C003,ME2,Keiji's graybox,Kept it | Destroyed it,One,Suicide Mission,ME2-M019,Kasumi's loyalty mission.
@@ -20,6 +22,11 @@ ME2-C009,ME2,David Archer,Sent him to Grissom Academy | Left him with Cerberus,O
 ME2-C010,ME2,Who died in the Suicide Mission?,Nobody | Garrus | Grunt | Jack | Jacob | Kasumi | Legion | Miranda | Mordin | Samara | Morinth | Tali | Thane | Zaeed,Many,Suicide Mission,,
 ME2-C011,ME2,The abducted Normandy crew,Everyone rescued | Some rescued | Only Dr. Chakwas,One,Suicide Mission,,
 ME2-C012,ME2,Romance,Miranda | Jack | Tali | Garrus | Jacob | Thane | Samara | Liara | Kelly | Nobody,One,Suicide Mission,,
+ME2-C013,ME2,Khalisah al-Jilani on the Citadel,Punched her | Didn't punch her,One,Suicide Mission,,Her interview on the Citadel. Never punching her in any game is worth a war asset bonus in ME3.
+ME2-C014,ME2,The Collector base,Kept it for Cerberus | Destroyed it,One,Suicide Mission,ME2-M093,Decides whether you get the Reaper Brain or the Reaper Heart war asset in ME3.
+ME2-C015,ME2,Kelly Chambers,Asked her to dinner | Didn't,One,Suicide Mission,,Part of what decides the Ex-Cerberus Engineers war asset in ME3.
+ME2-C016,ME2,Ken Donnelly and Gabriella Daniels,Both survived | Not both,One,Suicide Mission,,Both alive gives the Optimized Eezo Capacitors war asset in ME3.
+ME2-C017,ME2,Minerals left before the Suicide Mission,"75,000 or more of each | Less than that",One,Suicide Mission,,Check the mission computer before the Omega 4 relay. Decides the Mineral Resources war asset in ME3.
 ME3-C001,ME3,The genophage,Cured it | Sabotaged the cure,One,Tuchanka,ME3-M006,
 ME3-C002,ME3,The rachni,Saved them | Let them die,One,Tuchanka,ME3-M048,Attican Traverse: Krogan Team/Rachni.
 ME3-C003,ME3,The Virmire survivor at the Council standoff,Survived | Died,One,Citadel II,ME3-M007,
@@ -27,3 +34,24 @@ ME3-C004,ME3,Admiral Koris,Saved him | Saved his crew,One,Rannoch,ME3-M081,
 ME3-C005,ME3,The quarians and the geth,Made peace | Sided with the quarians | Sided with the geth,One,Rannoch,ME3-M010,
 ME3-C006,ME3,Miranda,Survived | Died,One,Horizon,ME3-M013,
 ME3-C007,ME3,Romance,Liara | Garrus | Tali | Ashley | Kaidan | Traynor | Cortez | Miranda | Jack | Thane | Nobody,One,Cerberus HQ,,
+ME3-C008,ME3,Interview with Diana Allers after Citadel II,Paragon answer | Renegade answer | Didn't do it,One,Citadel II,,Needs Allers aboard. Each answer adds a small war asset bonus.
+ME3-C009,ME3,Interview with Diana Allers after Tuchanka,Paragon answer | Renegade answer | Didn't do it,One,Tuchanka,,Needs Allers aboard. Each answer adds a small war asset bonus.
+ME3-C010,ME3,Interview with Diana Allers after Rannoch,Paragon answer | Renegade answer | Didn't do it,One,Rannoch,,Needs Allers aboard. Which fleet gets the bonus depends on how Rannoch ended.
+ME3-C011,ME3,Khalisah al-Jilani's interview,Won her over | Punched her | Something else,One,Citadel I,ME3-M024,Winning her over (Paragon interrupt) gives a war asset.
+ME3-C012,ME3,The Grissom Academy students,Support role | Front lines,One,Citadel II,ME3-M039,Support role strengthens the 103rd Marine Division; front lines gives the Biotic Company.
+ME3-C013,ME3,At Grissom Academy,Neither | Jason Prangley survived | Saved all the tech students,Many,Citadel II,ME3-M039,Each adds to the Kahlee Sanders war asset.
+ME3-C014,ME3,Citadel: Hanar Diplomat,Saved Jondum Bau | Stopped the upload,One,Tuchanka,ME3-M036,With Kasumi's help (loyal and alive from ME2) you get both war assets.
+ME3-C015,ME3,Citadel: Volus Ambassador,Took the volus bombing fleet | Saved the turian colony,One,Cerberus HQ,ME3-M070,
+ME3-C016,ME3,Citadel: Batarian Codes,Got the batarians on side | Killed Balak | Something else,One,Cerberus HQ,ME3-M058,
+ME3-C017,ME3,General Petrovsky at the end of Omega,Spared him | Killed him,One,Cerberus HQ,ME3-M085,Omega DLC.
+ME3-C018,ME3,Ship's doctor,Kept Dr. Chakwas | Took Dr. Michel,One,Tuchanka,ME3-M021,Taking Dr. Michel leaves Chakwas on the Citadel as a war asset.
+ME3-C019,ME3,The Virmire survivor after Citadel II,Joined your squad | Stayed off the squad,One,Citadel II,,"Off the squad, they count as a war asset instead."
+ME3-C020,ME3,The salarian councilor in Citadel II,Thane saved them | Kirrahe saved them and died | The councilor died,One,Citadel II,ME3-M007,"Talk to Thane before Citadel II and he steps in; otherwise Kirrahe does, if he survived ME1."
+ME3-C021,ME3,The escape-pod argument on the geth dreadnought,Backed Tali | Backed Admiral Xen,One,Geth Dreadnought,ME3-M009,Backing Xen can add the Advanced AI Relays war asset.
+ME3-C022,ME3,Admiral Raan or Admiral Gerrel,Backed Raan | Backed Gerrel | Neither,One,Rannoch,ME3-M010,Changes the Quarian Heavy Fleet war asset. Where the choice comes up is not confirmed.
+ME3-C023,ME3,Citadel conversations you settled,None of these | Refugee | Dock officer | Reluctant civilian | Worried merchant | Angry merchant | Frustrated C-Sec officer | Cafe owner | Bank teller | Warned the two businessmen,Many,Cerberus HQ,,Pick everyone you sided with or helped. Most of these change the Citadel Defense Force war asset.
+ME3-C024,ME3,Requests you approved at the Spectre terminal,None | Partner Benefits Increase | Civilian Deportation Order | Medical Supplies | Surveillance Authorization | Militia | Weapon Sales | Citadel Entry | Civilian Consultant Authorization | Asari Huntress Weapon Permit | Talavi's transfer,Many,Cerberus HQ,,Each approval adds or takes a few war asset points. Private Talavi's transfer costs the Alliance Third Fleet.
+ME3-C025,ME3,Samara at the monastery,Stopped her (Paragon interrupt) | Didn't,One,Cerberus HQ,ME3-M075,Needs Samara alive from ME2.
+ME3-C026,ME3,Ann Bryson under Leviathan's control,Took both Renegade interrupts | Didn't,One,Cerberus HQ,ME3-M095,Leviathan DLC. Taking both interrupts loses her war asset.
+ME3-C027,ME3,Intel found in Eden Prime: Resistance Movement,None | One | Two | All three,One,Cerberus HQ,ME3-M019,From Ashes DLC. Each piece adds to Eden Prime Support.
+ME3-C028,ME3,When Kelly Chambers admitted spying,Forgave her | Took the Renegade option,One,Citadel II,ME3-M044,Forgiving her (with the ME2 conditions) gives the Ex-Cerberus Engineers war asset.
