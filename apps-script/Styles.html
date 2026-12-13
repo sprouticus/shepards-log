@@ -283,4 +283,62 @@ button.stepbadge{background:none;padding:0;cursor:pointer;font-family:inherit}
 .imp-banner{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:18px 20px;margin-top:20px;border-color:var(--accent)}
 .imp-banner p{margin:4px 0 0}
 @media (max-width:760px){.imp-banner{flex-direction:column;align-items:flex-start}.imp-head h1{font-size:28px}}
+
+/* War assets (ME3): strength card on the dashboard and the breakdown page */
+.warcard{margin-top:20px;padding:20px 22px}
+.wa-top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.wa-num{font-family:var(--head);font-size:44px;font-weight:600;color:var(--accent);line-height:1}
+.wa-lbl{font-family:var(--head);font-size:20px;font-weight:600}
+.wa-bar{position:relative;height:10px;background:var(--line);border-radius:5px;margin:34px 6px 58px}
+.wa-fill{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:5px}
+.wa-tk{position:absolute;top:-6px;width:2px;height:22px;background:var(--line2)}
+.wa-tk.hit{background:var(--accent)}
+.wa-tn{position:absolute;top:-26px;transform:translateX(-50%);font-size:12px;color:var(--soft);white-space:nowrap}
+.wa-tl{position:absolute;top:22px;transform:translateX(-50%);font-size:12px;color:var(--muted);text-align:center;line-height:1.25;white-space:nowrap}
+.wa-tl.hit{color:var(--accent)}
+.wa-list{display:none}
+.wa-foot{display:flex;justify-content:flex-end}
+@media (max-width:600px){
+  .wa-tl{display:none}.wa-bar{margin-bottom:18px}
+  .wa-list{display:block;margin:0 0 6px}
+  .wa-list div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+  .wa-list div span:first-child{color:var(--soft);font-variant-numeric:tabular-nums}
+  .wa-list .hit span:last-child{color:var(--accent)}
+  .wa-list .next span:last-child{color:var(--amber)}
+}
+.warpage h1{font-size:30px;margin:6px 0 2px}
+.wa-chips{display:flex;gap:8px;margin:14px 0 6px;flex-wrap:wrap;align-items:center}
+.wa-chips .chip.on{border-color:var(--accent);color:var(--text)}
+.wa-facsel select{min-height:34px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--soft);padding:6px 12px;font-size:14px}
+.wa-fac{display:flex;justify-content:space-between;font-family:var(--head);font-size:18px;font-weight:600;margin:20px 0 8px}
+.wa-fac span:last-child{color:var(--accent)}
+.wa-row{display:flex;gap:12px;align-items:baseline;padding:12px 16px;border-top:1px solid var(--line)}
+.wa-row:first-child{border-top:0}
+.wa-row .n{flex:1;min-width:0}
+.wa-row .h{color:var(--muted);font-size:13px;margin-top:3px}
+.wa-row .v{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.wa-row.possible .v{color:var(--muted);font-weight:400}
+.wa-row.missed{opacity:.6}
+.wa-row.missed .v{text-decoration:line-through}
+.wa-adj{display:block;margin-top:3px;font-size:13px;color:var(--amber)}
+.wa-adj.neg{color:var(--red)}
+.pill.acc{border-color:var(--accent);color:var(--accent)}
+/* Defining choices on the Shepard page */
+.pc-head,.pc-ghead,.pc-row{display:flex;width:100%;align-items:baseline;gap:12px;background:none;border:0;color:var(--text);text-align:left;cursor:pointer;font:inherit}
+.pc-head{padding:0}
+.pc-head h2{flex:1;margin:0}
+.pc-chev{color:var(--muted);font-size:12px;width:12px}
+.pc-imp{margin:10px 0 0}
+.pc-game{border:1px solid var(--line);border-radius:12px;margin-top:12px;background:var(--panel2)}
+.pc-ghead{padding:12px 16px;font-weight:600}
+.pc-ghead span:first-child{flex:1}
+.pc-ghead[aria-expanded="true"]{border-bottom:1px solid var(--line)}
+.pc-list{padding:0 16px}
+.pc-row{padding:10px 0;border-top:1px solid var(--line)}
+.pc-list>.pc-row:first-child{border-top:0}
+.pc-row .q{flex:1;color:var(--soft)}
+.pc-row .a{color:var(--accent);font-weight:600;text-align:right}
+.pc-row .a.none{color:var(--muted);font-weight:400}
+.pc-edit{padding:2px 0 14px}
+.pc-edit .cnote{margin-top:6px}
 </style>

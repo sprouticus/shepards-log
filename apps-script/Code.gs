@@ -20,6 +20,7 @@ const CONFIG = {
   RUNS_TAB: 'Runs',
   STAGES_TAB: 'Stages',
   CHOICES_TAB: 'Choices',
+  WAR_TAB: 'War Assets',
   PORTRAITS_TAB: 'Portraits',
   SETTINGS_TAB: 'Settings',
   DATA_TABS: ['Stages', 'ME1', 'ME2', 'ME3'],
@@ -266,6 +267,14 @@ function getRunsSummary() {
 function getGameData(game) {
   if (CONFIG.GAMES.indexOf(game) < 0) throw new Error('Unknown game ' + game);
   const values = ss_().getSheetByName(game).getDataRange().getDisplayValues();
+  return { header: values[0], rows: values.slice(1).filter(r => r[0]) };
+}
+
+/** ME3 war assets and their adjustments. Copies made before the tab existed get an empty list. */
+function getWarAssets() {
+  const sh = ss_().getSheetByName(CONFIG.WAR_TAB);
+  if (!sh) return { header: [], rows: [] };
+  const values = sh.getDataRange().getDisplayValues();
   return { header: values[0], rows: values.slice(1).filter(r => r[0]) };
 }
 

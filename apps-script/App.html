@@ -7,7 +7,9 @@ var S = {
   stages: null, runs: [], run: null, game: null, view: 'home',
   data: {}, progress: {},
   f: { status: 'open', cat: 'All', group: 'stage', q: '' },
-  open: {}, imp: { step: 0 }, limit: 150, images: {}, imageIds: {}, bgKey: null
+  open: {}, imp: { step: 0 }, limit: 150, images: {}, imageIds: {}, bgKey: null,
+  war: null, wf: { st: 'counted', fac: 'All' },
+  pc: { open: false, g: {}, row: {} }
 };
 var SECTIONS = [
   { key: 'missions', label: 'Missions', img: 'missions', scored: true },
@@ -504,41 +506,39 @@ function pickChoice(id, opt) {
   render();
   call('setChoice', S.run.id, id, next).catch(fail);
 }
-function choiceRow(c) {
-  var ans = answerOf(c.id);
-  var picked = c.many ? (ans ? ans.split(', ') : []) : [ans];
-  return '<div class="choice"><div class="q">' + esc(c.question) + (c.many ? ' <span class="muted">(pick all that apply)</span>' : '') + '</div>' +
-    '<div class="chips">' + c.options.map(function (o) {
-      return '<button type="button" class="chip" data-choice="' + esc(c.id) + '" data-opt="' + esc(o) + '" aria-pressed="' + (picked.indexOf(o) >= 0) + '">' + esc(o) + '</button>';
-    }).join('') + '</div>' + (c.notes ? '<div class="cnote muted">' + esc(c.notes) + '</div>' : '') + '</div>';
-}
-function choicesHtml(game, last) {
-  var all = (S.choices || []).filter(function (c) { return c.game === game; });
+// Choices for every game up to the latest one in this run (earlier games can be imported).
+function choicesSection(r) {
   var GAMES = ['ME1', 'ME2', 'ME3'];
-  var earlier = GAMES.slice(0, GAMES.indexOf(game)).filter(function (g) { return S.run.games.indexOf(g) < 0; });
-  var past = (S.choices || []).filter(function (c) { return earlier.indexOf(c.game) >= 0; });
-  if (!all.length && !past.length) return '';
-  var sm = (S.data[game] && S.data[game].stageMap) || {};
-  var shown = all.filter(function (c) {
-    var ord = c.after ? sm[norm(c.after)] : null;
-    return (c.mission && isDone(c.mission)) || (ord && ord <= last);
+  var upto = Math.max.apply(null, r.games.map(function (g) { return GAMES.indexOf(g); }));
+  var games = GAMES.slice(0, upto + 1);
+  var all = (S.choices || []).filter(function (c) { return games.indexOf(c.game) >= 0; });
+  if (!all.length) return '';
+  var P = S.pc;
+  var rec = all.filter(function (c) { return answerOf(c.id); }).length;
+  var h = '<div class="cs-block pc">' +
+    '<button type="button" class="pc-head" data-pc="all" aria-expanded="' + !!P.open + '"><h2>Defining choices</h2><span class="muted">' + rec + ' of ' + all.length + ' recorded</span><span class="pc-chev" aria-hidden="true">' + (P.open ? '▴' : '▾') + '</span></button>';
+  if (!P.open) return h + '</div>';
+  if (earlierGames().length) h += '<div class="pc-imp"><button type="button" class="linkbtn" data-imp="start">Import ' + earlierGames().join(' and ') + ' choices</button></div>';
+  games.forEach(function (g) {
+    var list = all.filter(function (c) { return c.game === g; });
+    if (!list.length) return;
+    var open = P.g[g] !== undefined ? P.g[g] : g === S.game;
+    var n = list.filter(function (c) { return answerOf(c.id); }).length;
+    h += '<div class="pc-game"><button type="button" class="pc-ghead" data-pc="g:' + g + '" aria-expanded="' + open + '"><span>' + esc(GAME_NAMES[g]) + '</span><span class="muted">' + n + ' of ' + list.length + ' recorded</span><span class="pc-chev" aria-hidden="true">' + (open ? '▴' : '▾') + '</span></button>';
+    if (open) {
+      h += '<div class="pc-list">' + list.map(function (c) {
+        var ans = answerOf(c.id), ed = !!P.row[c.id];
+        var row = '<button type="button" class="pc-row" data-pc="r:' + esc(c.id) + '" aria-expanded="' + ed + '"><span class="q">' + esc(c.question) + '</span><span class="a' + (ans ? '' : ' none') + '">' + (ans ? esc(ans) : 'Not recorded') + '</span><span class="pc-chev" aria-hidden="true">' + (ed ? '▴' : '▾') + '</span></button>';
+        if (!ed) return row;
+        var picked = c.many ? (ans ? ans.split(', ') : []) : [ans];
+        return row + '<div class="pc-edit"><div class="chips">' + c.options.map(function (o) {
+          return '<button type="button" class="chip" data-choice="' + esc(c.id) + '" data-opt="' + esc(o) + '" aria-pressed="' + (picked.indexOf(o) >= 0) + '">' + esc(o) + '</button>';
+        }).join('') + '</div>' + (c.many ? '<div class="cnote muted">Pick all that apply.</div>' : '') + (c.notes ? '<div class="cnote muted">' + esc(c.notes) + '</div>' : '') + '</div>';
+      }).join('') + '</div>';
+    }
+    h += '</div>';
   });
-  var answered = all.filter(function (c) { return answerOf(c.id); }).length;
-  var h = '<section class="card choices" aria-label="Your choices"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>Your choices</h2><span class="muted">' + answered + ' of ' + all.length + ' recorded</span></div>';
-  if (!shown.length) {
-    h += '<p class="soft" style="margin:0">Big decisions show up here once you finish the mission they happen in.</p>';
-  } else {
-    h += '<div class="clist">' + shown.map(choiceRow).join('') + '</div>';
-  }
-  var hidden = all.length - shown.length;
-  if (hidden > 0) h += '<p class="muted" style="margin:14px 0 0;font-size:13px">' + hidden + ' more unlock as you play.</p>';
-  if (past.length) {
-    var pastDone = past.filter(function (c) { return answerOf(c.id); }).length;
-    h += '<details class="past"><summary>From earlier games (' + pastDone + ' of ' + past.length + ' recorded)</summary>' +
-      '<p class="muted" style="margin:6px 0 12px;font-size:13px">This run starts in ' + game + ', so record what happened in your ' + earlier.join(' and ') + ' save here, or <button type="button" class="linkbtn" data-imp="start">answer them as a questionnaire</button>. The story recaps use these.</p>' +
-      '<div class="clist">' + past.map(choiceRow).join('') + '</div></details>';
-  }
-  return h + '</section>';
+  return h + '</div>';
 }
 function setEnding(value) {
   if (!S.run.endings) S.run.endings = {};
@@ -554,6 +554,142 @@ function setEnding(value) {
 function saveNote(id, note) {
   S.progress[id] = Object.assign({}, S.progress[id] || { done: false }, { note: note });
   call('setNote', S.run.id, id, note).then(function () { toast('Note saved'); }).catch(fail);
+}
+
+/* ---------- War assets (ME3) ---------- */
+// Legendary Edition ending thresholds for Total Military Strength (no readiness multiplier).
+var WAR_STEPS = [
+  { at: 3200, label: 'Destroy and Control', short: 'Destroy and<br>Control' },
+  { at: 4200, label: 'Squad survives', short: 'Squad<br>survives' },
+  { at: 5200, label: 'No damage to Earth', short: 'No damage<br>to Earth' },
+  { at: 6200, label: 'Synthesis', short: 'Synthesis' },
+  { at: 7400, label: 'Shepard lives', short: 'Shepard<br>lives' }
+];
+function buildWar(d) {
+  var hd = d.header || [], col = function (n) { return hd.indexOf(n); };
+  var c = { id: col('ID'), type: col('Type'), fac: col('Faction'), name: col('Name'), val: col('Value'), earned: col('Earned by'),
+    only: col('Only if'), needs: col('Needs'), parent: col('Adds to'), how: col('How to get it') };
+  var get = function (r, i) { return i < 0 ? '' : String(r[i] || '').trim(); };
+  var rows = (d.rows || []).map(function (r) {
+    return { id: get(r, c.id), adj: get(r, c.type) === 'Adjustment', fac: get(r, c.fac), name: get(r, c.name),
+      value: Number(get(r, c.val)) || 0, earned: get(r, c.earned).split(',').map(function (x) { return x.trim(); }).filter(Boolean),
+      only: get(r, c.only), needs: get(r, c.needs), parent: get(r, c.parent), how: get(r, c.how) };
+  });
+  var byId = {};
+  rows.forEach(function (w) { byId[w.id] = w; w.kids = []; });
+  rows.forEach(function (w) { if (w.adj && byId[w.parent]) byId[w.parent].kids.push(w); });
+  S.war = { rows: rows, byId: byId };
+}
+// Every condition below answers true, false, or null (can't tell yet).
+function and3(list) { return list.indexOf(false) >= 0 ? false : list.every(function (x) { return x === true; }) ? true : null; }
+function or3(list) { return list.indexOf(true) >= 0 ? true : list.every(function (x) { return x === false; }) ? false : null; }
+// A row from any game: done is true. An earlier game's row not done is false (that game is history);
+// an ME3 row not done is false once it's missed, otherwise still open.
+function rowState(id) {
+  if (isDone(id)) return true;
+  if (id.slice(0, 3) !== 'ME3') return false;
+  var it = S.data.ME3 && S.data.ME3.byId[id];
+  return it && status(it) === 'missed' ? false : null;
+}
+function clause3(cl) {
+  var m = cl.match(/^(!?)([A-Z0-9-]+)(?:(!?=)(.+))?$/);
+  if (!m) return null;
+  var id = m[2];
+  if (m[3]) {
+    var ans = answerOf(id);
+    if (!ans) return null;
+    var got = ans.split(', '), want = m[4].split('|');
+    var hit = want.some(function (v) { return got.indexOf(v) >= 0; });
+    return m[3] === '=' ? hit : !hit;
+  }
+  if (/^ME3-W/.test(id)) return warState(S.war.byId[id]) === 'counted' ? true : warState(S.war.byId[id]) === 'missed' ? false : null;
+  if (m[1]) return !isDone(id);
+  return rowState(id);
+}
+function needs3(expr) {
+  if (!expr) return true;
+  return or3(expr.split(' OR ').map(function (g) { return and3(g.split(' & ').map(clause3)); }));
+}
+function warState(w) {
+  if (!w) return 'missed';
+  if (w.adj && w.parent && warState(S.war.byId[w.parent]) !== 'counted') return warState(S.war.byId[w.parent]) === 'missed' ? 'missed' : 'possible';
+  var ok = and3(w.earned.map(rowState).concat([needs3(w.needs)]));
+  return ok === true ? 'counted' : ok === false ? 'missed' : 'possible';
+}
+// What an asset is worth now (counted), or at most (possible), with its adjustments.
+function warValue(w) {
+  var st = warState(w), v = w.value;
+  w.kids.forEach(function (k) {
+    var ks = warState(k);
+    if (st === 'counted' ? ks === 'counted' : (ks !== 'missed' && k.value > 0)) v += k.value;
+  });
+  return v;
+}
+function warTotal() {
+  if (!S.war) return 0;
+  return S.war.rows.filter(function (w) { return !w.adj && warState(w) === 'counted'; })
+    .reduce(function (s, w) { return s + warValue(w); }, 0);
+}
+function warCard() {
+  if (S.game !== 'ME3' || !S.war || !S.war.rows.length) return '';
+  var total = warTotal(), top = WAR_STEPS[WAR_STEPS.length - 1].at;
+  var next = WAR_STEPS.find(function (s) { return total < s.at; });
+  var h = '<section class="card warcard" aria-label="Total Military Strength">' +
+    '<div class="wa-top"><span class="wa-num">' + total.toLocaleString() + '</span><span class="wa-lbl">Total Military Strength</span></div>' +
+    '<div class="wa-bar" role="img" aria-label="' + total.toLocaleString() + ' of ' + top.toLocaleString() + '"><div class="wa-fill" style="width:' + Math.min(100, total / top * 100) + '%"></div>' +
+    WAR_STEPS.map(function (s, i) {
+      var left = s.at / top * 100, last = i === WAR_STEPS.length - 1;
+      return '<div class="wa-tk' + (total >= s.at ? ' hit' : '') + '" style="left:' + left + '%"></div>' +
+        '<div class="wa-tn" style="left:' + (last ? left - 2 : left) + '%">' + s.at.toLocaleString() + '</div>' +
+        '<div class="wa-tl' + (total >= s.at ? ' hit' : '') + '" style="left:' + (last ? left - 4 : left) + '%">' + s.short + '</div>';
+    }).join('') + '</div>' +
+    '<div class="wa-list">' + WAR_STEPS.map(function (s) {
+      return '<div class="' + (total >= s.at ? 'hit' : s === next ? 'next' : '') + '"><span>' + s.at.toLocaleString() + '</span><span>' + s.label + '</span></div>';
+    }).join('') + '</div>' +
+    '<div class="wa-foot"><button type="button" class="linkbtn" data-go="war">See all war assets ›</button></div></section>';
+  return h;
+}
+function renderWar() {
+  setBg('me3');
+  if (!S.war) { go('dash'); return; }
+  var assets = S.war.rows.filter(function (w) { return !w.adj; });
+  var st = {}; assets.forEach(function (w) { st[w.id] = warState(w); });
+  var cnt = { counted: 0, possible: 0, missed: 0 };
+  assets.forEach(function (w) { cnt[st[w.id]]++; });
+  var more = assets.filter(function (w) { return st[w.id] === 'possible'; }).reduce(function (s, w) { return s + warValue(w); }, 0);
+  var facs = [];
+  assets.forEach(function (w) { if (facs.indexOf(w.fac) < 0) facs.push(w.fac); });
+  var F = S.wf;
+  var h = topbar(true) + '<div class="wrap warpage">' +
+    '<button type="button" class="linkbtn" data-go="dash">‹ Dashboard</button>' +
+    '<h1>War assets</h1><p class="soft">' + warTotal().toLocaleString() + ' Total Military Strength. Up to ' + more.toLocaleString() + ' more is still possible.</p>' +
+    '<div class="wa-chips">' + [['counted', 'Counted'], ['possible', 'Still possible'], ['missed', 'Missed']].map(function (c) {
+      return '<button type="button" class="chip' + (F.st === c[0] ? ' on' : '') + '" data-wf="' + c[0] + '" aria-pressed="' + (F.st === c[0]) + '">' + c[1] + ' ' + cnt[c[0]] + '</button>';
+    }).join('') +
+    '<label class="wa-facsel"><span class="sr">Faction</span><select data-wfac><option value="All">All factions</option>' +
+    facs.map(function (f) { return '<option' + (F.fac === f ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select></label></div>';
+  var shown = 0;
+  facs.forEach(function (f) {
+    if (F.fac !== 'All' && F.fac !== f) return;
+    var list = assets.filter(function (w) { return w.fac === f && st[w.id] === F.st; });
+    if (!list.length) return;
+    shown += list.length;
+    // Each group's number adds up what's shown: counted value, the most still possible, or what was missed.
+    var facTotal = list.reduce(function (s, w) { return s + (F.st === 'missed' ? w.value : warValue(w)); }, 0);
+    h += '<div class="wa-fac"><span>' + esc(f) + '</span><span>' + facTotal.toLocaleString() + '</span></div><div class="group">';
+    list.forEach(function (w) {
+      var tags = F.st === 'counted' ? w.kids.filter(function (k) { return warState(k) === 'counted'; }).map(function (k) {
+        var why = (k.how || k.only).replace(/^Finish /, '').replace(/\.$/, '');
+        return '<span class="wa-adj' + (k.value < 0 ? ' neg' : '') + '">' + (k.value > 0 ? '+' : '−') + Math.abs(k.value) + (why ? ' ' + esc(why) : '') + '</span>';
+      }).join('') : '';
+      var sub = F.st === 'missed' ? (w.only || w.how) : (w.how || w.only);
+      var val = F.st === 'possible' ? 'up to ' + warValue(w) : String(F.st === 'counted' ? warValue(w) : w.value);
+      h += '<div class="wa-row ' + F.st + '"><div class="n">' + esc(w.name) + (sub ? '<div class="h">' + esc(sub) + '</div>' : '') + tags + '</div><div class="v">' + val + '</div></div>';
+    });
+    h += '</div>';
+  });
+  if (!shown) h += '<div class="card pad soft" style="margin-top:16px">' + (F.st === 'counted' ? 'Nothing counted yet. War assets add up as you finish missions, scan planets and record your choices.' : F.st === 'missed' ? 'Nothing missed. Keep it that way.' : 'Nothing left to earn here.') + '</div>';
+  app.innerHTML = h + '</div>' + bottomNav();
 }
 
 /* ---------- Navigation ---------- */
@@ -583,6 +719,7 @@ function switchGame(game, silent) {
   document.documentElement.style.setProperty('--accent', ACCENT[game]);
   if (S.run && S.run.current !== game) { S.run.current = game; call('setCurrentGame', S.run.id, game).catch(fail); }
   var ready = S.data[game] ? Promise.resolve() : call('getGameData', game).then(function (d) { buildGame(game, d); });
+  if (game === 'ME3' && !S.war) ready = Promise.all([ready, call('getWarAssets').then(buildWar).catch(function () { S.war = { rows: [], byId: {} }; })]);
   if (!silent) app.innerHTML = '<div class="loading"><div class="spinner" aria-hidden="true"></div><p>Loading ' + GAME_NAMES[game] + '…</p></div>';
   return ready.then(function () { if (!silent) render(); });
 }
@@ -595,6 +732,7 @@ function render() {
   if (v === 'about') return renderAbout();
   if (!S.run || !S.data[S.game]) return renderHome();
   if (v === 'dash') return renderDash();
+  if (v === 'war') return renderWar();
   if (v === 'sheet') return renderSheet();
   if (v === 'import') return renderImport();
   return renderList(v);
@@ -623,11 +761,12 @@ function topbar(inRun) {
   return html + '</header>';
 }
 function tabBtn(key, label) {
-  return '<button type="button" class="tab" data-go="' + key + '"' + (S.view === key ? ' aria-current="page"' : '') + '>' + label + '</button>';
+  var cur = S.view === key || (key === 'dash' && S.view === 'war');
+  return '<button type="button" class="tab" data-go="' + key + '"' + (cur ? ' aria-current="page"' : '') + '>' + label + '</button>';
 }
 function bottomNav() {
   var b = function (key, label, ic) {
-    return '<button type="button" data-go="' + key + '"' + (S.view === key ? ' aria-current="page"' : '') + '>' + icon(ic) + label + '</button>';
+    return '<button type="button" data-go="' + key + '"' + (S.view === key || (key === 'dash' && S.view === 'war') ? ' aria-current="page"' : '') + '>' + icon(ic) + label + '</button>';
   };
   return '<nav class="bottomnav" aria-label="Main">' + b('dash', 'Today', 'dash') + b('missions', 'Missions', 'missions') +
     b('scan', sectionLabel('scan'), 'scan') + b('gear', 'Gear', 'gear') +
@@ -889,21 +1028,8 @@ function renderSheet() {
       '<span class="muted">' + (end ? 'Ending: ' + esc(end) : st ? 'Last finished: ' + esc(st) : 'Not started') + '</span></div>' +
       '<div class="rpct">' + p + '%</div></div>';
   }).join('') + '</div></div>';
-  // Defining choices
-  var GAMES = ['ME1', 'ME2', 'ME3'];
-  var made = (S.choices || []).filter(function (c) { return answerOf(c.id); });
-  h += '<div class="cs-block"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>Defining choices</h2>' +
-    (earlierGames().length ? '<button type="button" class="linkbtn" data-imp="start">Import ' + earlierGames().join(' and ') + ' choices</button>' : '') + '</div>';
-  if (!made.length) {
-    h += '<p class="soft" style="margin:0">Choices you record on the dashboard show up here.</p>';
-  } else {
-    h += GAMES.filter(function (g) { return made.some(function (c) { return c.game === g; }); }).map(function (g) {
-      return '<div class="cgame"><div class="muted">' + esc(GAME_NAMES[g]) + '</div><dl>' + made.filter(function (c) { return c.game === g; }).map(function (c) {
-        return '<dt>' + esc(c.question) + '</dt><dd>' + esc(answerOf(c.id)) + '</dd>';
-      }).join('') + '</dl></div>';
-    }).join('');
-  }
-  h += '</div>';
+  // Defining choices: one section the player opens and closes, with a group per game inside.
+  h += choicesSection(r);
   h += '<div class="cs-block"><h2>Notes</h2><textarea data-field="notes" rows="4" placeholder="Anything else about this Shepard: build, squad favorites, headcanon…">' + esc(r.notes || '') + '</textarea></div>';
   h += '</div></section></div>' + bottomNav();
   app.innerHTML = h;
@@ -992,8 +1118,8 @@ function renderDash() {
       return '<button type="button" class="node ' + cls + '" data-stage="' + target + '" title="' + esc(s.mission) + (s.notes ? ' — ' + esc(s.notes) : '') + '"' +
         (s.onTimeline ? '' : ' style="opacity:.75"') + ' aria-label="' + esc(s.stage) + (s.order <= last ? ', finished' : '') + '. Mark as last finished."><div class="dot"></div><div class="nm">' + esc(s.stage) + '</div>' + sub + '</button>';
     }).join('') + '</div></section>';
+  h += warCard();
   h += storyHtml(S.game, stages, last);
-  h += choicesHtml(S.game, last);
 
   h += '<div class="row" style="gap:24px;margin-top:24px;align-items:flex-start">';
   // Due box
@@ -1191,6 +1317,11 @@ function itemRow(it, st) {
   if (it.bonus) b.push('<span class="pill">Not counted</span>');
   if (isTwoStep(it) && st !== 'done' && stepsOf(it.id).scanned) b.push('<span class="pill amber">Needs turn-in</span>');
   if (it.war && it.war !== '0') b.push('<span class="pill mint">+' + esc(it.war) + '</span>');
+  // Choices tied to this row are recorded in its details. The pill says whether they're answered.
+  var mine = (S.choices || []).filter(function (c) { return c.mission === it.id; });
+  var unanswered = mine.filter(function (c) { return !answerOf(c.id); }).length;
+  if (mine.length && !unanswered) b.unshift('<span class="pill acc">Choice made</span>');
+  else if (unanswered && st === 'done') b.unshift('<span class="pill amber">Choice to record</span>');
   var meta = it.about ? (it.about.length > 120 ? it.about.slice(0, 117) + '…' : it.about) : (it.where || it.cat);
   var open = !!S.open[it.id];
   var two = isTwoStep(it), G = it.tier;
@@ -1227,6 +1358,13 @@ function itemRow(it, st) {
         return '<button type="button" class="btn" style="min-height:40px;margin:4px 6px 0 0" data-link="' + esc(id) + '">' + esc(li ? li.name : id) + '</button>';
       }).join('') + '</div>';
     }
+    mine.forEach(function (c) {
+      var ans = answerOf(c.id), picked = c.many ? (ans ? ans.split(', ') : []) : [ans];
+      h += '<div class="full"><div class="k">' + (mine.length > 1 ? esc(c.question) : 'Your choice') + (c.many ? ' <span class="muted">(pick all that apply)</span>' : '') + '</div>' +
+        '<div class="chips" style="margin-top:6px">' + c.options.map(function (o) {
+          return '<button type="button" class="chip" data-choice="' + esc(c.id) + '" data-opt="' + esc(o) + '" aria-pressed="' + (picked.indexOf(o) >= 0) + '">' + esc(o) + '</button>';
+        }).join('') + '</div>' + (c.notes ? '<div class="cnote muted" style="margin-top:6px">' + esc(c.notes) + '</div>' : '') + '</div>';
+    });
     var note = S.progress[it.id] ? S.progress[it.id].note : '';
     // The "My note" box shows on missions only (see NOTE_SECTIONS). A note saved earlier still shows so it isn't lost.
     if (NOTE_SECTIONS.indexOf(it.section) !== -1 || note) {
@@ -1239,8 +1377,16 @@ function itemRow(it, st) {
 
 /* ---------- Events (one delegated handler) ---------- */
 app.addEventListener('click', function (e) {
-  var el = e.target.closest('[data-go],[data-run],[data-game],[data-stage],[data-ending],[data-choice],[data-imp],[data-status],[data-cat],[data-group],[data-expand],[data-link],[data-levelup],[data-tierup]');
+  var el = e.target.closest('[data-pc],[data-wf],[data-go],[data-run],[data-game],[data-stage],[data-ending],[data-choice],[data-imp],[data-status],[data-cat],[data-group],[data-expand],[data-link],[data-levelup],[data-tierup]');
   if (!el || !app.contains(el)) return;
+  if (el.hasAttribute('data-pc')) {
+    var pk = el.getAttribute('data-pc');
+    if (pk === 'all') S.pc.open = !S.pc.open;
+    else if (pk.indexOf('g:') === 0) { var pg = pk.slice(2); S.pc.g[pg] = !(S.pc.g[pg] !== undefined ? S.pc.g[pg] : pg === S.game); }
+    else S.pc.row[pk.slice(2)] = !S.pc.row[pk.slice(2)];
+    return render();
+  }
+  if (el.hasAttribute('data-wf')) { S.wf.st = el.getAttribute('data-wf'); return render(); }
   if (el.hasAttribute('data-run')) return openRun(el.getAttribute('data-run'));
   if (el.hasAttribute('data-levelup')) { var lu = el.getAttribute('data-levelup'); return setLevel(lu, levelOf(lu) + 1); }
   if (el.hasAttribute('data-tierup')) return tierCheck(el.getAttribute('data-tierup'), true);
@@ -1276,6 +1422,7 @@ app.addEventListener('change', function (e) {
   else if (t.hasAttribute('data-note')) saveNote(t.getAttribute('data-note'), t.value);
   else if (t.hasAttribute('data-gamesel')) switchGame(t.value);
   else if (t.hasAttribute('data-catsel')) { S.f.cat = t.value; S.limit = 150; render(); }
+  else if (t.hasAttribute('data-wfac')) { S.wf.fac = t.value; render(); }
   else if (t.hasAttribute('data-field')) saveField(t.getAttribute('data-field'), t.value.trim());
   else if (t.hasAttribute('data-portrait')) uploadPortrait(t.files && t.files[0]);
 });
