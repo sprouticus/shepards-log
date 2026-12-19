@@ -485,6 +485,7 @@ function setStage(order) {
     call('setStage', S.run.id, S.game, before).catch(fail);
   });
 }
+function hasStandsFor(c) { return !!(c && c.standsFor && Object.keys(c.standsFor).length); }
 function answerOf(id) { var p = S.progress[id]; return p && p.done ? (p.note || '') : ''; }
 function pickChoice(id, opt) {
   var c = (S.choices || []).find(function (x) { return x.id === id; });
@@ -512,7 +513,10 @@ function choicesSection(r) {
   var GAMES = ['ME1', 'ME2', 'ME3'];
   var upto = Math.max.apply(null, r.games.map(function (g) { return GAMES.indexOf(g); }));
   var games = GAMES.slice(0, upto + 1);
-  var all = (S.choices || []).filter(function (c) { return games.indexOf(c.game) >= 0; });
+  // Stand-in questions ("Stands for") only matter when their game isn't tracked in this run.
+  var all = (S.choices || []).filter(function (c) {
+    return games.indexOf(c.game) >= 0 && !(hasStandsFor(c) && r.games.indexOf(c.game) >= 0);
+  });
   if (!all.length) return '';
   var P = S.pc;
   var rec = all.filter(function (c) { return answerOf(c.id); }).length;
@@ -586,9 +590,21 @@ function and3(list) { return list.indexOf(false) >= 0 ? false : list.every(funct
 function or3(list) { return list.indexOf(true) >= 0 ? true : list.every(function (x) { return x === false; }) ? false : null; }
 // A row from any game: done is true. An earlier game's row not done is false (that game is history);
 // an ME3 row not done is false once it's missed, otherwise still open.
+// For an earlier game that isn't part of this run, an import question can stand in for the row
+// (Choices "Stands for"): picked = true, not picked = false, unanswered = can't tell yet.
 function rowState(id) {
   if (isDone(id)) return true;
-  if (id.slice(0, 3) !== 'ME3') return false;
+  var game = id.slice(0, 3);
+  if (game !== 'ME3') {
+    if (S.run && S.run.games.indexOf(game) < 0) {
+      var c = (S.choices || []).find(function (x) { return x.standsFor && x.standsFor[id]; });
+      if (c) {
+        var ans = answerOf(c.id);
+        return ans ? ans.split(', ').indexOf(c.standsFor[id]) >= 0 : null;
+      }
+    }
+    return false;
+  }
   var it = S.data.ME3 && S.data.ME3.byId[id];
   return it && status(it) === 'missed' ? false : null;
 }
@@ -604,7 +620,11 @@ function clause3(cl) {
     return m[3] === '=' ? hit : !hit;
   }
   if (/^ME3-W/.test(id)) return warState(S.war.byId[id]) === 'counted' ? true : warState(S.war.byId[id]) === 'missed' ? false : null;
-  if (m[1]) return !isDone(id);
+  if (m[1]) {
+    // "Didn't do X" in an earlier game: the opposite of rowState, so a stand-in answer counts too.
+    if (id.slice(0, 3) !== 'ME3') { var st = rowState(id); return st === null ? null : !st; }
+    return !isDone(id);
+  }
   return rowState(id);
 }
 function needs3(expr) {
@@ -613,7 +633,11 @@ function needs3(expr) {
 }
 function warState(w) {
   if (!w) return 'missed';
-  if (w.adj && w.parent && warState(S.war.byId[w.parent]) !== 'counted') return warState(S.war.byId[w.parent]) === 'missed' ? 'missed' : 'possible';
+  if (w.adj && w.parent && warState(S.war.byId[w.parent]) !== 'counted') {
+    // An adjustment is missed if its parent is, or if its own condition already failed.
+    if (warState(S.war.byId[w.parent]) === 'missed' || needs3(w.needs) === false) return 'missed';
+    return 'possible';
+  }
   var ok = and3(w.earned.map(rowState).concat([needs3(w.needs)]));
   return ok === true ? 'counted' : ok === false ? 'missed' : 'possible';
 }

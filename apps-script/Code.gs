@@ -406,15 +406,28 @@ function setNote(runId, itemId, note) {
 }
 
 /** Story choices from the Choices tab. Options are separated by " | ". */
+/** "Option=ROW-ID; Option=ROW-ID" -> { 'ROW-ID': 'Option' }. Empty for ordinary choices. */
+function parseStandsFor_(v) {
+  const out = {};
+  String(v || '').split(';').forEach(pair => {
+    const i = pair.lastIndexOf('=');
+    if (i > 0) out[pair.slice(i + 1).trim()] = pair.slice(0, i).trim();
+  });
+  return out;
+}
+
 function readChoices_() {
   const sh = ss_().getSheetByName(CONFIG.CHOICES_TAB);
   if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 8).getDisplayValues()
+  // Column 9, Stands for, is newer: copies made before it have 8 columns.
+  const nCol = Math.min(9, Math.max(8, sh.getLastColumn()));
+  return sh.getRange(2, 1, sh.getLastRow() - 1, nCol).getDisplayValues()
     .filter(r => r[0] && r[1] && r[2])
     .map(r => ({
       id: r[0], game: r[1], question: r[2],
       options: String(r[3]).split('|').map(s => s.trim()).filter(Boolean),
-      many: /many/i.test(r[4]), after: r[5], mission: r[6], notes: r[7]
+      many: /many/i.test(r[4]), after: r[5], mission: r[6], notes: r[7],
+      standsFor: parseStandsFor_(r[8])
     }));
 }
 
