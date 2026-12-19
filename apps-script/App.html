@@ -238,7 +238,7 @@ function buildGame(game, payload) {
     id: col('ID'), type: col('Type'), cat: col('Category'), group: col('Group'), name: col('Name'), about: col('About'),
     opens: col('Opens after'), canFinish: col('Can finish after'), due: col('Due before'),
     avail: col('Available when'), how: col('How to get it'), where: col('Where'), what: col('What to do'),
-    reward: col('Reward'), checked: col('Checked'), checkNote: col('Check notes'), war: col('War assets'), notes: col('Notes'), linked: col('Linked ID'), source: col('Source'), maxLevel: col('Max level')
+    reward: col('Reward'), checked: col('Checked'), checkNote: col('Check notes'), war: col('War assets'), notes: col('Notes'), linked: col('Linked ID'), source: col('Source'), maxLevel: col('Max level'), turnInAt: col('Turn in')
   };
   var items = payload.rows.map(function (r) {
     var it = {};
@@ -271,7 +271,8 @@ function buildGame(game, payload) {
     if (!/scan target/i.test(it.type)) return;
     var quest = (it.linked || '').split(/[,;\s]+/).map(function (l) { return byId[l]; })
       .filter(function (l) { return l && l.section === 'missions'; })[0];
-    if (quest) it.turnIn = 'Turn it in to finish ' + quest.name + '.';
+    // "Turn in" column names who and where; copies made before that column fall back to the old line.
+    if (quest) it.turnIn = it.turnInAt ? it.turnInAt.replace(/\.?$/, '.') : 'Turn it in to finish ' + quest.name + '.';
     else if (/^intel$/i.test(it.reward)) it.turnIn = "Turn it in at Liara's terminal.";
   });
   var stageMap = {};
